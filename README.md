@@ -1,2 +1,2 @@
-# paia
-Personal AI Assistant
+# aira
+AI Research Assistant
