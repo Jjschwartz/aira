@@ -7,10 +7,13 @@ from pypdf import PdfReader
 SUMMARIZE_PROMPT_TEMPLATE = """Here is an academic paper: <paper>{TEXT}</paper>
 
 Please do the following:
-1. Summarize the abstract at a kindergarten reading level. (In <kindergarten_abstract> tags.)
-2. Write the Methods section as a recipe from the Moosewood Cookbook. (In <moosewood_methods> tags.)
-3. Compose a short poem epistolizing the results in the style of Homer. (In <homer_results> tags.)
+1. Give the title of the paper in <paper_title> tags.
+2. Give a comma separated list of the paper's authors in <paper_author> tags.
+3. Give the year of publication in <paper_year> tags.
+4. Summarize the abstract at a kindergarten reading level. (In <kindergarten_abstract> tags.)
 """
+# 2. Write the Methods section as a recipe from the Moosewood Cookbook. (In <moosewood_methods> tags.)
+# 3. Compose a short poem epistolizing the results in the style of Homer. (In <homer_results> tags.)
 
 
 def get_completion(client: anthropic.Anthropic, prompt: str, model_name: str) -> str:
