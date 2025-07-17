@@ -1,7 +1,6 @@
 import json
 import re
 from datetime import datetime
-from pathlib import Path
 from typing import Optional
 
 import anthropic
@@ -9,9 +8,8 @@ import click
 from pydantic import BaseModel, Field
 
 from aira.config import config
-from aira.utils import read_pdf, read_pdf_from_url
+from aira.source_handlers import ContentT, parse_source
 
-# TODO: handle reading from html websites
 # TODO: handle case where source already processed
 # TODO: add nice formatting of paper links using [title](url)
 # TODO: add extraction of other urls from the paper (e.g. code, website, model weights, etc)
@@ -24,27 +22,23 @@ from aira.utils import read_pdf, read_pdf_from_url
 @click.argument("source")
 def summarize(source: str):
     """Summarize an article from URL or local file path."""
-    if config.multi_modal:
-        raise NotImplementedError()
+    click.echo(f"Summarizing from source: {source}")
 
-    # Auto-detect URL vs file path
-    if source.startswith(("http://", "https://")):
-        click.echo(f"Summarizing from URL: {source}")
-        article_pages = read_pdf_from_url(source, timeout=config.timeout)
-        url = source
-    else:
-        file_path = Path(source)
-        click.echo(f"Summarizing from file: {file_path}")
-        article_pages = read_pdf(file_path)
-        url = None
+    # Parse source into normalized format
+    try:
+        source_content = parse_source(source)
+    except (ValueError, RuntimeError) as e:
+        click.echo(f"Error processing source: {e}")
+        raise click.ClickException(str(e))
 
     # Ensure output directory exists
     config.output_directory.mkdir(parents=True, exist_ok=True)
 
-    summary = summarize_text(article_pages, model_name=config.model_name)
+    summary = summarize_content(source_content, model_name=config.model_name)
 
-    if url:
-        summary.paper_url = url
+    # Set paper URL if the source was a URL
+    if source.startswith(("http://", "https://")):
+        summary.paper_url = source
 
     # Auto-save to configured directory
     output_file_name = summary.author_year_title.replace(":", " -").replace("  ", " ")
@@ -57,9 +51,7 @@ def get_summarize_prompt_template() -> str:
     """Generate the prompt template with JSON schema."""
     schema = ArticleSummary.model_json_schema()
 
-    return f"""Here is an academic paper: <paper>{{TEXT}}</paper>
-
-Please extract the following information from the paper and return it as a JSON object in ```json blocks.
+    return f"""Please extract the following information from the provided content and return it as a JSON object in ```json blocks.
 
 Requirements:
 1. Title: Use Camel case for the title, with capitals used for first letter of most words, except acronyms where full caps is used.
@@ -145,20 +137,29 @@ Summary: {self.summary}
         return "\n".join(output)
 
 
-def summarize_text(article_pages: list[str], model_name: str) -> ArticleSummary:
-    """Summarize in text-only mode."""
-    number_of_pages = len(article_pages)
-    click.echo(f"Number of pages: {number_of_pages}")
-    article_text = "".join(article_pages)
+def summarize_content(source_content: dict, model_name: str) -> ArticleSummary:
+    """Summarize content from a normalized source."""
     click.echo("#" * 40)
-    click.echo("ARTICLE")
+    click.echo("SOURCE CONTENT")
     click.echo("#" * 40)
-    click.echo(article_text[:500])
+    click.echo(f"Content type: {source_content.get('type', 'unknown')}")
 
-    prompt = get_summarize_prompt_template().replace("{TEXT}", article_text)
+    # Show preview of content for debugging
+    if source_content.get("type") == "text":
+        preview_text = source_content.get("text", "")[:500]
+        click.echo(f"Text preview: {preview_text}")
+    elif source_content.get("type") == "document":
+        source_info = source_content.get("source", {})
+        click.echo(f"Document source: {source_info.get('type', 'unknown')}")
+        if source_info.get("type") == "url":
+            click.echo(f"URL: {source_info.get('url', 'unknown')}")
+
+    prompt = get_summarize_prompt_template()
 
     client = anthropic.Anthropic()
-    completion = get_completion(client, prompt=prompt, model_name=model_name)
+    completion = get_completion(
+        client, source_content=source_content, prompt=prompt, model_name=model_name
+    )
     click.echo("\n\n")
     click.echo("#" * 40)
     click.echo(f"SUMMARY from {model_name}")
@@ -184,11 +185,16 @@ def summarize_text(article_pages: list[str], model_name: str) -> ArticleSummary:
         raise
 
 
-def get_completion(client: anthropic.Anthropic, prompt: str, model_name: str) -> str:
+def get_completion(
+    client: anthropic.Anthropic, source_content: ContentT, prompt: str, model_name: str
+) -> str:
+    # Construct the message content with source content and prompt
+    content = [source_content, {"type": "text", "text": prompt}]
+
     response = client.messages.create(
         model=model_name,
         max_tokens=config.max_tokens,
-        messages=[{"role": "user", "content": prompt}],
+        messages=[{"role": "user", "content": content}],
     )
     return response.content[0].text
 
