@@ -1,11 +1,14 @@
-import dataclasses
+import json
+import re
 from datetime import datetime
 from pathlib import Path
+from typing import Optional
 
 import anthropic
 import click
+from pydantic import BaseModel, Field
 
-from aira.utils import parse_completion_tag, read_pdf, read_pdf_from_url
+from aira.utils import read_pdf, read_pdf_from_url
 
 
 @click.command()
@@ -77,7 +80,7 @@ def summarize(
     summary = summarize_text(article_pages, model_name=model_name)
 
     if url:
-        summary.url = url
+        summary.paper_url = url
 
     if output_dir:
         output_file_name = summary.author_year_title.replace(":", " -").replace(
@@ -88,31 +91,61 @@ def summarize(
         output_path.write_text(summary.to_obsidian_markdown())
 
 
-PAPER_TITLE_TAG = "paper_title"
-PAPER_YEAR_TAG = "paper_year"
-PAPER_AUTHOR_TAG = "paper_author"
-PAPER_SUMMARY_TAG = "paper_summary"
+def get_summarize_prompt_template() -> str:
+    """Generate the prompt template with JSON schema."""
+    schema = ArticleSummary.model_json_schema()
+    
+    return f"""Here is an academic paper: <paper>{{TEXT}}</paper>
 
-SUMMARIZE_PROMPT_TEMPLATE = f"""Here is an academic paper: <paper>{{TEXT}}</paper>
+Please extract the following information from the paper and return it as a JSON object in ```json blocks.
 
-Please do the following:
-1. Give the title of the paper in <{PAPER_TITLE_TAG}> tags (Use Camel case for the title, with capitals used for first letter of most words, except acronyms where full caps is used.).
-2. Give a comma separated list of the paper's authors in <{PAPER_AUTHOR_TAG}> tags.
-3. Give the year of publication in <{PAPER_YEAR_TAG}> tags.
-4. Summarize the abstract at a kindergarten reading level, in <{PAPER_SUMMARY_TAG}> tags.
+Requirements:
+1. Title: Use Camel case for the title, with capitals used for first letter of most words, except acronyms where full caps is used.
+2. Author: Comma-separated list of authors
+3. Year: Year of publication  
+4. Summary: Summarize the abstract at a kindergarten reading level
+5. Do not fill in paper_url or date_added fields - these will be handled separately
+
+Expected JSON schema:
+{json.dumps(schema, indent=2)}
+
+Please return your response in the following format:
+```json
+{{
+  "title": "Paper Title Here",
+  "author": "First Author, Second Author",
+  "year": "2024",
+  "summary": "Easy to understand summary here"
+}}
+```
 """
 # 2. Write the Methods section as a recipe from the Moosewood Cookbook. (In <moosewood_methods> tags.)
 # 3. Compose a short poem epistolizing the results in the style of Homer. (In <homer_results> tags.)
 
 
-@dataclasses.dataclass
-class ArticleSummary:
-    title: str | None
-    author: str | None
-    year: str | None
-    summary: str
-    url: str | None = None
-    tags: list[str] | None = None
+class ArticleSummary(BaseModel):
+    title: Optional[str] = Field(
+        None, description="The title of the paper or article"
+    )
+    author: Optional[str] = Field(
+        None, description="Comma-separated list of authors"
+    )
+    year: Optional[str] = Field(
+        None, description="Year of publication"
+    )
+    summary: str = Field(
+        ..., description="Summary of the paper at a kindergarten reading level"
+    )
+    paper_url: Optional[str] = Field(
+        None, description="URL link to the original paper or blog"
+    )
+    date_added: str = Field(
+        default_factory=lambda: datetime.now().strftime("%Y-%m-%d"),
+        description="Date when the summary was added by AIRA"
+    )
+    tags: Optional[list[str]] = Field(
+        None, description="List of tags for the paper"
+    )
 
     @property
     def author_year_title(self) -> str:
@@ -130,6 +163,8 @@ class ArticleSummary:
         return f"""Title: {self.title}
 Author: {self.author}
 Year: {self.year}
+Date Added: {self.date_added}
+Paper URL: {self.paper_url}
 
 Summary: {self.summary}
 """
@@ -144,11 +179,10 @@ Summary: {self.summary}
 
     def to_obsidian_markdown(self) -> str:
         output = ["\n"]
-        current_date = datetime.now().strftime("%Y-%m-%d")
-        output.append(f"[[{current_date}]]")
+        output.append(f"[[{self.date_added}]]")
 
-        if self.url:
-            output.append(f"\n{self.url}")
+        if self.paper_url:
+            output.append(f"\n{self.paper_url}")
 
         if self.tags:
             tag_line = " #".join(self.tags)
@@ -169,7 +203,7 @@ def summarize_text(article_pages: list[str], model_name: str) -> ArticleSummary:
     click.echo("#" * 40)
     click.echo(article_text[:500])
 
-    prompt = SUMMARIZE_PROMPT_TEMPLATE.replace("{TEXT}", article_text)
+    prompt = get_summarize_prompt_template().replace("{TEXT}", article_text)
 
     client = anthropic.Anthropic()
     completion = get_completion(client, prompt=prompt, model_name=model_name)
@@ -179,14 +213,23 @@ def summarize_text(article_pages: list[str], model_name: str) -> ArticleSummary:
     click.echo("#" * 40)
     click.echo(completion)
 
-    article_summary = parse_summary_completion(completion)
-    click.echo("\n\n")
-    click.echo("#" * 40)
-    click.echo(f"PARSED SUMMARY from {model_name}")
-    click.echo("#" * 40)
-    click.echo(article_summary.to_string())
-
-    return article_summary
+    try:
+        article_summary = parse_summary_completion(completion)
+        click.echo("\n\n")
+        click.echo("#" * 40)
+        click.echo(f"PARSED SUMMARY from {model_name}")
+        click.echo("#" * 40)
+        click.echo(article_summary.to_string())
+        return article_summary
+    except ValueError as e:
+        click.echo("\n\n")
+        click.echo("#" * 40)
+        click.echo("PARSING ERROR")
+        click.echo("#" * 40)
+        click.echo(f"Error: {e}")
+        click.echo("\nRaw LLM Output:")
+        click.echo(completion)
+        raise
 
 
 def get_completion(client: anthropic.Anthropic, prompt: str, model_name: str) -> str:
@@ -201,23 +244,35 @@ def get_completion(client: anthropic.Anthropic, prompt: str, model_name: str) ->
     )
 
 
-def parse_summary_completion(completion: str) -> ArticleSummary:
-    matches = parse_completion_tag(completion, PAPER_SUMMARY_TAG)
+def parse_json_from_completion(completion: str) -> str:
+    """Extract JSON from ```json blocks in the completion."""
+    json_pattern = r'```json\s*(.*?)\s*```'
+    matches = re.findall(json_pattern, completion, re.DOTALL)
+    
     if not matches:
         raise ValueError(
-            f"Unable to parse summary from completion. Something was wrong with <{PAPER_SUMMARY_TAG}> tags.\nFull completion={completion}."
+            f"Unable to find JSON block in completion. Expected ```json blocks.\nFull completion={completion}."
         )
-    paper_summary = matches[0].strip()
+    
+    return matches[0].strip()
 
-    matches = parse_completion_tag(completion, PAPER_TITLE_TAG)
-    paper_title = matches[0].strip() if matches else None
 
-    matches = parse_completion_tag(completion, PAPER_AUTHOR_TAG)
-    paper_author = matches[0].strip() if matches else None
-
-    matches = parse_completion_tag(completion, PAPER_YEAR_TAG)
-    paper_year = matches[0].strip() if matches else None
-
-    return ArticleSummary(
-        title=paper_title, author=paper_author, year=paper_year, summary=paper_summary
-    )
+def parse_summary_completion(completion: str) -> ArticleSummary:
+    """Parse the LLM completion to extract ArticleSummary."""
+    json_str = ""
+    try:
+        # Extract JSON from ```json blocks
+        json_str = parse_json_from_completion(completion)
+        
+        # Parse JSON and create ArticleSummary
+        json_data = json.loads(json_str)
+        return ArticleSummary(**json_data)
+        
+    except json.JSONDecodeError as e:
+        raise ValueError(
+            f"JSON parsing error: {e}\nRaw JSON: {json_str}\nFull completion: {completion}"
+        )
+    except Exception as e:
+        raise ValueError(
+            f"Parsing error: {e}\nFull completion: {completion}"
+        )
