@@ -8,87 +8,43 @@ import anthropic
 import click
 from pydantic import BaseModel, Field
 
+from aira.config import config
 from aira.utils import read_pdf, read_pdf_from_url
 
 
 @click.command()
-@click.option(
-    "-f",
-    "--file-path",
-    type=click.Path(
-        exists=True,
-        file_okay=True,
-        dir_okay=False,
-        readable=True,
-        path_type=Path,
-    ),
-    default=None,
-    help="Path to a local file",
-)
-@click.option(
-    "-u",
-    "--url",
-    type=click.STRING,
-    default=None,
-    help="URL of a file to download",
-)
-@click.option(
-    "-m",
-    "--model-name",
-    type=click.STRING,
-    default="claude-3-5-sonnet-20240620",
-    show_default=True,
-)
-@click.option("-mm", "--multi-modal", is_flag=True)
-@click.option(
-    "-o",
-    "--output-dir",
-    type=click.Path(
-        exists=False,
-        file_okay=False,
-        dir_okay=True,
-        path_type=Path,
-    ),
-    default=None,
-    show_default=True,
-)
-def summarize(
-    file_path: Path | None,
-    url: Path | None,
-    model_name: str,
-    multi_modal: bool,
-    output_dir: Path | None,
-):
-    """Summarize an article."""
-    if multi_modal:
+@click.argument("source")
+def summarize(source: str):
+    """Summarize an article from URL or local file path."""
+    if config.multi_modal:
         raise NotImplementedError()
 
-    assert bool(file_path) ^ bool(url), (
-        "Should provide either --file-path or --url, not both."
-    )
-
-    if file_path:
-        click.echo(f"Summarizing file '{file_path}'")
-        article_pages = read_pdf(file_path)
-    elif url:
-        click.echo(f"Summarizing file at url '{url}'")
-        article_pages = read_pdf_from_url(url)
+    # Auto-detect URL vs file path
+    if source.startswith(("http://", "https://")):
+        click.echo(f"Summarizing from URL: {source}")
+        article_pages = read_pdf_from_url(source, timeout=config.timeout)
+        url = source
     else:
-        # This shouldn't be hit, but keeping here to satisfy type checker
-        raise AssertionError("Should provide either --file-path or --url, not both.")
+        file_path = Path(source)
+        click.echo(f"Summarizing from file: {file_path}")
+        article_pages = read_pdf(file_path)
+        url = None
 
-    summary = summarize_text(article_pages, model_name=model_name)
+    # Ensure output directory exists
+    config.output_directory.mkdir(parents=True, exist_ok=True)
+
+    summary = summarize_text(article_pages, model_name=config.model_name)
 
     if url:
         summary.paper_url = url
 
-    if output_dir:
-        output_file_name = summary.author_year_title.replace(":", " -").replace(
-            "  ", " "
-        )
-        output_path = Path(output_dir) / f"{output_file_name}.md"
-        click.echo(f"Writing summary to '{output_path}'")
-        output_path.write_text(summary.to_obsidian_markdown())
+    # Auto-save to configured directory
+    output_file_name = summary.author_year_title.replace(":", " -").replace(
+        "  ", " "
+    )
+    output_path = config.output_directory / f"{output_file_name}.md"
+    click.echo(f"Writing summary to: {output_path}")
+    output_path.write_text(summary.to_obsidian_markdown())
 
 
 def get_summarize_prompt_template() -> str:
@@ -236,7 +192,7 @@ def get_completion(client: anthropic.Anthropic, prompt: str, model_name: str) ->
     return (
         client.messages.create(
             model=model_name,
-            max_tokens=2048,
+            max_tokens=config.max_tokens,
             messages=[{"role": "user", "content": prompt}],
         )
         .content[0]
