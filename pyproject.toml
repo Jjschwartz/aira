@@ -12,6 +12,12 @@ dependencies = [
     "requests>=2.32.4",
 ]
 
+[dependency-groups]
+dev = [
+    "pytest>=8.4.1",
+    "ruff>=0.12.3",
+]
+
 [project.scripts]
 aira = "aira.__main__:cli"
 
@@ -23,3 +29,4 @@ build-backend = "hatchling.build"
 line-length = 88
 indent-width = 4
 target-version = "py313"
+
