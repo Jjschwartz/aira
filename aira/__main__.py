@@ -1,6 +1,6 @@
 import click
 
-from . import summarize
+from aira.summarize import summarize
 
 
 @click.group()
@@ -8,4 +8,4 @@ def cli():
     pass
 
 
-cli.add_command(summarize.summarize)
+cli.add_command(summarize)

@@ -1,7 +1,6 @@
-# aira
+# AIRA
 
 AI Research Assistant
-
 
 ## Skills
 

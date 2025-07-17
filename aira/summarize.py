@@ -60,9 +60,9 @@ def summarize(
     if multi_modal:
         raise NotImplementedError()
 
-    assert bool(file_path) ^ bool(
-        url
-    ), "Should provide either --file-path or --url, not both."
+    assert bool(file_path) ^ bool(url), (
+        "Should provide either --file-path or --url, not both."
+    )
 
     if file_path:
         click.echo(f"Summarizing file '{file_path}'")
