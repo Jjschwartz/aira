@@ -10,6 +10,8 @@ import fitz
 import requests
 from PIL import Image
 
+# TODO: remove the parse completion tag (as it's been replaced by pydantic validation)
+
 
 def parse_completion_tag(completion: str, tag: str) -> list[str]:
     """Parse text between <tag></tag> tags in completion."""

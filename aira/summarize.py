@@ -11,6 +11,14 @@ from pydantic import BaseModel, Field
 from aira.config import config
 from aira.utils import read_pdf, read_pdf_from_url
 
+# TODO: handle reading from html websites
+# TODO: handle case where source already processed
+# TODO: add nice formatting of paper links using [title](url)
+# TODO: add extraction of other urls from the paper (e.g. code, website, model weights, etc)
+# TODO: add extraction of tags and compile existing tags
+#   (write a script to get tags from vault? maybe obsidian stores them somewhere already?)
+# TODO: handle transient anthropic API errors
+
 
 @click.command()
 @click.argument("source")
@@ -39,9 +47,7 @@ def summarize(source: str):
         summary.paper_url = url
 
     # Auto-save to configured directory
-    output_file_name = summary.author_year_title.replace(":", " -").replace(
-        "  ", " "
-    )
+    output_file_name = summary.author_year_title.replace(":", " -").replace("  ", " ")
     output_path = config.output_directory / f"{output_file_name}.md"
     click.echo(f"Writing summary to: {output_path}")
     output_path.write_text(summary.to_obsidian_markdown())
@@ -50,7 +56,7 @@ def summarize(source: str):
 def get_summarize_prompt_template() -> str:
     """Generate the prompt template with JSON schema."""
     schema = ArticleSummary.model_json_schema()
-    
+
     return f"""Here is an academic paper: <paper>{{TEXT}}</paper>
 
 Please extract the following information from the paper and return it as a JSON object in ```json blocks.
@@ -75,20 +81,12 @@ Please return your response in the following format:
 }}
 ```
 """
-# 2. Write the Methods section as a recipe from the Moosewood Cookbook. (In <moosewood_methods> tags.)
-# 3. Compose a short poem epistolizing the results in the style of Homer. (In <homer_results> tags.)
 
 
 class ArticleSummary(BaseModel):
-    title: Optional[str] = Field(
-        None, description="The title of the paper or article"
-    )
-    author: Optional[str] = Field(
-        None, description="Comma-separated list of authors"
-    )
-    year: Optional[str] = Field(
-        None, description="Year of publication"
-    )
+    title: Optional[str] = Field(None, description="The title of the paper or article")
+    author: Optional[str] = Field(None, description="Comma-separated list of authors")
+    year: Optional[str] = Field(None, description="Year of publication")
     summary: str = Field(
         ..., description="Summary of the paper at a kindergarten reading level"
     )
@@ -97,11 +95,9 @@ class ArticleSummary(BaseModel):
     )
     date_added: str = Field(
         default_factory=lambda: datetime.now().strftime("%Y-%m-%d"),
-        description="Date when the summary was added by AIRA"
+        description="Date when the summary was added by AIRA",
     )
-    tags: Optional[list[str]] = Field(
-        None, description="List of tags for the paper"
-    )
+    tags: Optional[list[str]] = Field(None, description="List of tags for the paper")
 
     @property
     def author_year_title(self) -> str:
@@ -189,27 +185,24 @@ def summarize_text(article_pages: list[str], model_name: str) -> ArticleSummary:
 
 
 def get_completion(client: anthropic.Anthropic, prompt: str, model_name: str) -> str:
-    return (
-        client.messages.create(
-            model=model_name,
-            max_tokens=config.max_tokens,
-            messages=[{"role": "user", "content": prompt}],
-        )
-        .content[0]
-        .text
+    response = client.messages.create(
+        model=model_name,
+        max_tokens=config.max_tokens,
+        messages=[{"role": "user", "content": prompt}],
     )
+    return response.content[0].text
 
 
 def parse_json_from_completion(completion: str) -> str:
     """Extract JSON from ```json blocks in the completion."""
-    json_pattern = r'```json\s*(.*?)\s*```'
+    json_pattern = r"```json\s*(.*?)\s*```"
     matches = re.findall(json_pattern, completion, re.DOTALL)
-    
+
     if not matches:
         raise ValueError(
             f"Unable to find JSON block in completion. Expected ```json blocks.\nFull completion={completion}."
         )
-    
+
     return matches[0].strip()
 
 
@@ -219,16 +212,14 @@ def parse_summary_completion(completion: str) -> ArticleSummary:
     try:
         # Extract JSON from ```json blocks
         json_str = parse_json_from_completion(completion)
-        
+
         # Parse JSON and create ArticleSummary
         json_data = json.loads(json_str)
         return ArticleSummary(**json_data)
-        
+
     except json.JSONDecodeError as e:
         raise ValueError(
             f"JSON parsing error: {e}\nRaw JSON: {json_str}\nFull completion: {completion}"
         )
     except Exception as e:
-        raise ValueError(
-            f"Parsing error: {e}\nFull completion: {completion}"
-        )
+        raise ValueError(f"Parsing error: {e}\nFull completion: {completion}")
