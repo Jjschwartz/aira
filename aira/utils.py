@@ -1,6 +1,5 @@
 import base64
 import io
-import re
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
@@ -9,17 +8,6 @@ from typing import Iterator
 import fitz
 import requests
 from PIL import Image
-
-# TODO: remove the parse completion tag (as it's been replaced by pydantic validation)
-
-
-def parse_completion_tag(completion: str, tag: str) -> list[str]:
-    """Parse text between <tag></tag> tags in completion."""
-    # ref: https://stackoverflow.com/questions/45527889/how-do-i-use-f-string-with-regex-in-python
-    regex_pattern = rf"(?<=<{tag}>)(.*?)(?:</{tag}>)"
-    # DOTALL flag makes '.' regex also match new lines
-    matches = re.findall(regex_pattern, completion, flags=re.DOTALL)
-    return matches
 
 
 @contextmanager
