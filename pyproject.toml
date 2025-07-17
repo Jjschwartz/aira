@@ -1,28 +1,22 @@
-[build-system]
-requires = ["setuptools>=65.5.0", "wheel"]
-build-backend = "setuptools.build_meta"
-
 [project]
 name = "aira"
 version = "0.1.0"
 readme = "README.md"
+requires-python = ">=3.13"
 dependencies = [
-    "click",
-    "anthropic",
-    "pypdf"
+    "anthropic>=0.57.1",
+    "click>=8.2.1",
+    "pypdf>=5.8.0",
 ]
-requires-python = ">=3.11"
 
 [project.scripts]
 aira = "aira.__main__:cli"
 
-[tool.setuptools]
-package-data.aira = ["py.typed"]
-
-[tool.setuptools.packages.find]
-include = ["aira*"]
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
 
 [tool.ruff]
 line-length = 88
 indent-width = 4
-target-version = "py311"
+target-version = "py313"
