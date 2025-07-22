@@ -23,7 +23,7 @@ For the design I propose a few things:
 
 1. CLI based design - tool can be invoked from anywhere
 2. Key modes:
-    1. **import** - take in source and returns metadata
+    1. **ingest** - take in source and returns metadata
     2. **summary** - take in source and returns AI summary in chosen template (could be part of 2, or standalone)
     3. **tag** - take in source and return set of tags, (could be part of 2, or standalone)
     4. **chat** - takes in source and starts interactive chat mode, think claude code but for papers and documents
