@@ -41,3 +41,9 @@ Commands for development:
 ## Testing
 
 The project uses pytest for testing with test files following the `*_test.py` pattern.
+
+## Instructions
+
+When working on a new feature, please follow the following process:
+
+Don't write any code until I've approved the implementation or design strategy. For each request, propose 2-3 alternative strategies, architectures, or designs, clearly outlining tradeoffs for each. Recommend the best approach and actively ask clarifying questions to resolve ambiguities. I'd prefer extra discussion over incorrect assumptions.
