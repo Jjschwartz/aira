@@ -1,5 +1,6 @@
 import pytest
-from aira.summarize import parse_json_from_completion, parse_summary_completion, ArticleSummary
+from aira.summarize import parse_json_from_completion, parse_summary_completion
+from aira.types import ArticleSummary
 
 
 EXAMPLE_COMPLETION = """Here is the requested information:

@@ -12,8 +12,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from aira.config import config
-
-ContentT = dict[str, str | dict[str, str]]
+from aira.types import ContentT
 
 
 def parse_source(source: str) -> ContentT:

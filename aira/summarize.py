@@ -1,14 +1,13 @@
+"""Core summarization functions for generating AI summaries of articles."""
+
 import json
 import re
-from datetime import datetime
-from typing import Optional
 
 import anthropic
 import click
-from pydantic import BaseModel, Field
 
 from aira.config import config
-from aira.source_handlers import ContentT, parse_source
+from aira.types import ArticleSummary, ContentT
 
 # TODO: handle case where source already processed
 # TODO: add nice formatting of paper links using [title](url)
@@ -16,35 +15,6 @@ from aira.source_handlers import ContentT, parse_source
 # TODO: add extraction of tags and compile existing tags
 #   (write a script to get tags from vault? maybe obsidian stores them somewhere already?)
 # TODO: handle transient anthropic API errors
-
-
-@click.command()
-@click.argument("source")
-def summarize(source: str):
-    """Summarize an article from URL or local file path."""
-    click.echo(f"Summarizing from source: {source}")
-
-    # Parse source into normalized format
-    try:
-        source_content = parse_source(source)
-    except (ValueError, RuntimeError) as e:
-        click.echo(f"Error processing source: {e}")
-        raise click.ClickException(str(e))
-
-    # Ensure output directory exists
-    config.output_directory.mkdir(parents=True, exist_ok=True)
-
-    summary = summarize_content(source_content, model_name=config.model_name)
-
-    # Set paper URL if the source was a URL
-    if source.startswith(("http://", "https://")):
-        summary.paper_url = source
-
-    # Auto-save to configured directory
-    output_file_name = summary.author_year_title.replace(":", " -").replace("  ", " ")
-    output_path = config.output_directory / f"{output_file_name}.md"
-    click.echo(f"Writing summary to: {output_path}")
-    output_path.write_text(summary.to_obsidian_markdown())
 
 
 def get_summarize_prompt_template() -> str:
@@ -75,70 +45,19 @@ Please return your response in the following format:
 """
 
 
-class ArticleSummary(BaseModel):
-    title: Optional[str] = Field(None, description="The title of the paper or article")
-    author: Optional[str] = Field(None, description="Comma-separated list of authors")
-    year: Optional[str] = Field(None, description="Year of publication")
-    summary: str = Field(
-        ..., description="Summary of the paper at a kindergarten reading level"
-    )
-    paper_url: Optional[str] = Field(
-        None, description="URL link to the original paper or blog"
-    )
-    date_added: str = Field(
-        default_factory=lambda: datetime.now().strftime("%Y-%m-%d"),
-        description="Date when the summary was added by AIRA",
-    )
-    tags: Optional[list[str]] = Field(None, description="List of tags for the paper")
-
-    @property
-    def author_year_title(self) -> str:
-        author = ""
-        if self.author:
-            all_authors = self.author.split(",")
-            author = all_authors[0].split(" ")[-1]
-            if len(all_authors) > 1:
-                author += " et al"
-        year = f"({self.year})" if self.year else ""
-        title = self.title or ""
-        return f"{author} {year} {title}"
-
-    def to_string(self) -> str:
-        return f"""Title: {self.title}
-Author: {self.author}
-Year: {self.year}
-Date Added: {self.date_added}
-Paper URL: {self.paper_url}
-
-Summary: {self.summary}
-"""
-
-    def to_markdown(self) -> str:
-        return f"""{self.author_year_title}
-
-## Summary
-
-{self.summary}
-"""
-
-    def to_obsidian_markdown(self) -> str:
-        output = ["\n"]
-        output.append(f"[[{self.date_added}]]")
-
-        if self.paper_url:
-            output.append(f"\n{self.paper_url}")
-
-        if self.tags:
-            tag_line = " #".join(self.tags)
-            output.append(f"\n{tag_line}")
-
-        output.append("\n## Summary\n")
-        output.append(self.summary)
-        return "\n".join(output)
-
-
-def summarize_content(source_content: dict, model_name: str) -> ArticleSummary:
-    """Summarize content from a normalized source."""
+def summarize_content(source_content: ContentT, model_name: str) -> ArticleSummary:
+    """Summarize content from a normalized source.
+    
+    Args:
+        source_content: Normalized content from ingestion
+        model_name: Name of the AI model to use for summarization
+        
+    Returns:
+        ArticleSummary object with extracted information
+        
+    Raises:
+        ValueError: If parsing the AI response fails
+    """
     click.echo("#" * 40)
     click.echo("SOURCE CONTENT")
     click.echo("#" * 40)
@@ -188,6 +107,17 @@ def summarize_content(source_content: dict, model_name: str) -> ArticleSummary:
 def get_completion(
     client: anthropic.Anthropic, source_content: ContentT, prompt: str, model_name: str
 ) -> str:
+    """Get completion from AI model.
+    
+    Args:
+        client: Anthropic client instance
+        source_content: Normalized content to process
+        prompt: Prompt template for the model
+        model_name: Name of the model to use
+        
+    Returns:
+        Raw completion text from the model
+    """
     # Construct the message content with source content and prompt
     content = [source_content, {"type": "text", "text": prompt}]
 
@@ -200,7 +130,17 @@ def get_completion(
 
 
 def parse_json_from_completion(completion: str) -> str:
-    """Extract JSON from ```json blocks in the completion."""
+    """Extract JSON from ```json blocks in the completion.
+    
+    Args:
+        completion: Raw completion text from AI model
+        
+    Returns:
+        Extracted JSON string
+        
+    Raises:
+        ValueError: If no JSON blocks are found
+    """
     json_pattern = r"```json\s*(.*?)\s*```"
     matches = re.findall(json_pattern, completion, re.DOTALL)
 
@@ -213,7 +153,17 @@ def parse_json_from_completion(completion: str) -> str:
 
 
 def parse_summary_completion(completion: str) -> ArticleSummary:
-    """Parse the LLM completion to extract ArticleSummary."""
+    """Parse the LLM completion to extract ArticleSummary.
+    
+    Args:
+        completion: Raw completion text from AI model
+        
+    Returns:
+        Parsed ArticleSummary object
+        
+    Raises:
+        ValueError: If JSON parsing fails
+    """
     json_str = ""
     try:
         # Extract JSON from ```json blocks
@@ -229,3 +179,36 @@ def parse_summary_completion(completion: str) -> ArticleSummary:
         )
     except Exception as e:
         raise ValueError(f"Parsing error: {e}\nFull completion: {completion}")
+
+
+def generate_summary(source: str, output_path: str = None) -> ArticleSummary:
+    """High-level function to generate summary from source.
+    
+    This function combines ingestion and summarization into a single call.
+    
+    Args:
+        source: Source to summarize (URL or file path)
+        output_path: Optional path to save the summary file
+        
+    Returns:
+        Generated ArticleSummary
+    """
+    # Import here to avoid circular imports
+    from aira.ingest import ingest_source
+    
+    # Ingest the source content
+    source_content = ingest_source(source)
+    
+    # Generate summary
+    summary = summarize_content(source_content, model_name=config.model_name)
+    
+    # Set paper URL if the source was a URL
+    if source.startswith(("http://", "https://")):
+        summary.paper_url = source
+    
+    # Optionally save to file
+    if output_path:
+        with open(output_path, 'w') as f:
+            f.write(summary.to_obsidian_markdown())
+    
+    return summary
