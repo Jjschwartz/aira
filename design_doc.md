@@ -1,34 +1,31 @@
 # AIRA Design Doc
 
-## The flow I want
+## What I want
 
-1. I get a link to a paper or blog on a website
-2. I click a button (or copy link and run the command via CLI)
-3. AIRA downloads the paper/blog
-4. AIRA generates the paper/blog title and metadata
-5. AIRA creates a new file in my obsidian vault in ("TO READ") folder
-6. AIRA generates a summary of the paper/blog and adds it to the file
-7. AIRA generates a list of tags and adds them to the file
+If I think about the end-to-end process of how I would like to read papers, I think it is something like the following:
 
-## Configuration options
+1. I find paper online that seems interesting - could be via a newsletter, from friend or colleague, from another paper
+2. I use a hotkey shortcut to add this paper from a url to my **read-later** pile in obsidian, this does a few things:
+    1. **extracts metadata** uses that to create a new note in my obsidian vault read-later folder
+    2. **generates an AI summary** of the paper and adds it to the note
+    3. **generates tags** for paper and adds them to the note
+    4. **add the date-added date** to the note
+3. Later when I have time I would go thru my read-later pile in obsidian and skim the paper and the AI summary then, update any metadata (e.g. skimmed date) and do one of the following:
+    1. **Move the paper to the skimmed pile** - leave it at that (i.e. the paper is not worth reading more of)
+    2. **Move the paper to the read-properly pile**
+4. For papers in the **read-properly pile** I would spend some more time reading it and maybe interacting with the paper via **AI chat**, which would be launched by using a hotkey and pasting the path to the note or a url
+    1. I might spend a while doing a deep dive on the paper or do a shorter read thru, adding additional notes
+    2. Once done I would **move the paper to the read pile** - where it will now live
 
-1. Title and metadata extraction prompt
-2. Summarization prompt
-3. Model
-4. File format
-5. Output directory
+## Design
 
-## Things to do in design
+For the design I propose a few things:
 
-- Switching to using pydantic for file output format (this can be used to easy provide a schema to LLM for output and also for parsing)
-- Make it so all configuration is done via a config file, so it doesn't need to be passed in as arguments
-
-## Things to consider
-
-- How best to input papers/blogs into the LLM
-- Having an extra pipeline for getting content from link
-
-## Things for the future
-
-- A firefox extension
-- A tool for rating which paper to read next
+1. CLI based design - tool can be invoked from anywhere
+2. Key modes:
+    1. **import** - take in source and returns metadata
+    2. **summary** - take in source and returns AI summary in chosen template (could be part of 2, or standalone)
+    3. **tag** - take in source and return set of tags, (could be part of 2, or standalone)
+    4. **chat** - takes in source and starts interactive chat mode, think claude code but for papers and documents
+3. Saves files as obsidian markdown in chosen directory - this can be configured
+4. Hardcoded, but flexible design - I won't use any fancy configuration files or anything, rather all settings will be hardcoded in the code, but it should be easy for anyone to fork the repo and change these values
