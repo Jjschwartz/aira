@@ -35,14 +35,9 @@ Commands for development:
 
 ### Application Commands
 
-- **Summarize from URL**: `aira summarize -u <url>`
-- **Summarize local file**: `aira summarize -f <file_path>`
-- **Specify output directory**: `aira summarize -u <url> -o <output_dir>`
+- **Get help**: `aira --help`
+- **Summarize source**: `aira summarize <source>`
 
 ## Testing
 
-The project uses pytest for testing with test files following the `*_test.py` pattern. Tests cover:
-
-- Text parsing functions
-- Completion tag extraction
-- Edge cases for malformed input
+The project uses pytest for testing with test files following the `*_test.py` pattern.
