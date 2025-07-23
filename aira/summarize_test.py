@@ -33,5 +33,5 @@ def test_parse_article_summary_bad():
     }
     ```
     """
-    with pytest.raises(ValueError, match="JSON parsing error"):
+    with pytest.raises(ValueError, match="Parsing error"):
         parse_completion_with_schema(completion, ArticleSummary)
