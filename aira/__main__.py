@@ -4,8 +4,6 @@ import click
 
 from aira.chat import chat_source
 from aira.ingest import ingest_source
-from aira.summarize import summarize_source
-from aira.tag import tag_source
 
 
 @click.group()
@@ -19,39 +17,17 @@ def cli():
 
 @cli.command()
 @click.argument("source")
-@click.option("--summarize", is_flag=True, help="Summarize the content")
-@click.option("--tag", is_flag=True, help="Tag the content")
 @click.option("--overwrite", is_flag=True, help="Overwrite existing file")
-def ingest(source: str, summarize: bool, tag: bool, overwrite: bool):
-    """Ingest and parse content from URL or local file path."""
+def ingest(source: str, overwrite: bool):
+    """Ingest and parse content from URL or local file path.
+
+    This command extracts metadata, generates a summary, and tags the content
+    in a single operation for efficient processing.
+    """
     try:
-        ingest_source(source, summarize, tag, overwrite)
+        ingest_source(source, overwrite_existing=overwrite)
     except (ValueError, RuntimeError) as e:
         click.echo(f"Error ingesting source: {e}")
-        raise click.ClickException(str(e))
-
-
-@cli.command()
-@click.argument("source")
-def summarize(source: str):
-    """Summarize an article from URL or local file path."""
-    click.echo(f"Summarizing from source: {source}")
-    try:
-        summarize_source(source)
-    except (ValueError, RuntimeError) as e:
-        click.echo(f"Error summarizing source: {e}")
-        raise click.ClickException(str(e))
-
-
-@cli.command()
-@click.argument("source")
-def tag(source: str):
-    """Generate tags for an article from URL or local file path."""
-    click.echo(f"Generating tags for source: {source}")
-    try:
-        tag_source(source)
-    except (ValueError, RuntimeError) as e:
-        click.echo(f"Error tagging source: {e}")
         raise click.ClickException(str(e))
 
 

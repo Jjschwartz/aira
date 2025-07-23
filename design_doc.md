@@ -23,9 +23,7 @@ For the design I propose a few things:
 
 1. CLI based design - tool can be invoked from anywhere
 2. Key modes:
-    1. **ingest** - take in source and returns metadata
-    2. **summary** - take in source and returns AI summary in chosen template (could be part of 2, or standalone)
-    3. **tag** - take in source and return set of tags, (could be part of 2, or standalone)
-    4. **chat** - takes in source and starts interactive chat mode, think claude code but for papers and documents
+    1. **ingest** - take in source, process it by (1) extracting metadata, (2) generating an AI summary, (3) generating tags, (4) adding the date-added date to the note
+    2. **chat** - takes in source and starts interactive chat mode, think claude code but for papers and documents
 3. Saves files as obsidian markdown in chosen directory - this can be configured
 4. Hardcoded, but flexible design - I won't use any fancy configuration files or anything, rather all settings will be hardcoded in the code, but it should be easy for anyone to fork the repo and change these values

@@ -1,74 +1,90 @@
 import pytest
 from aira.llm import parse_completion_with_schema
-from aira.types import ArticleMetadata
+from aira.types import Article
 
 
-EXAMPLE_METADATA_COMPLETION = """Here is the extracted metadata:
+EXAMPLE_ARTICLE_COMPLETION = """Here is the extracted article:
 
 ```json
 {
   "title": "Self-Taught Evaluators",
   "author": "Tianlu Wang, Ilia Kulikov, Olga Golovneva, Ping Yu, Weizhe Yuan, Jane Dwivedi-Yu, Richard Yuanzhe Pang, Maryam Fazel-Zarandi, Jason Weston, Xian Li",
-  "year": "2024"
+  "year": "2024",
+  "summary": "This paper is about teaching computers to be better at grading other computers' work.",
+  "tags": ["llm", "llm/evaluation", "ai/safety"]
 }
 ```
 """
 
 
-def test_parse_article_metadata_good():
-    """Test parsing valid ArticleMetadata from completion."""
-    metadata = parse_completion_with_schema(
-        EXAMPLE_METADATA_COMPLETION, ArticleMetadata
-    )
-    assert isinstance(metadata, ArticleMetadata)
-    assert metadata.title == "Self-Taught Evaluators"
+def test_parse_article_good():
+    """Test parsing valid Article from completion."""
+    article = parse_completion_with_schema(EXAMPLE_ARTICLE_COMPLETION, Article)
+    assert isinstance(article, Article)
+    assert article.title == "Self-Taught Evaluators"
     assert (
-        metadata.author
+        article.author
         == "Tianlu Wang, Ilia Kulikov, Olga Golovneva, Ping Yu, Weizhe Yuan, Jane Dwivedi-Yu, Richard Yuanzhe Pang, Maryam Fazel-Zarandi, Jason Weston, Xian Li"
     )
-    assert metadata.year == "2024"
-    assert metadata.date_added is not None  # Should be auto-generated
-    assert metadata.paper_url is None  # Not set in completion
+    assert article.year == "2024"
+    assert "teaching computers to be better at grading" in article.summary
+    assert article.tags == ["llm", "llm/evaluation", "ai/safety"]
+    assert article.date_added is not None  # Should be auto-generated
+    assert article.paper_url is None  # Not set in completion
 
 
-def test_parse_article_metadata_bad():
+def test_parse_article_bad():
     """Test error handling for invalid JSON in completion."""
     # Malformed JSON
-    completion = """Here is the extracted metadata:
+    completion = """Here is the extracted article:
     
     ```json
     {
-      "title": "Some Title"
-      "author": "Some Author"  // Missing comma
+      "title": "Some Title",
+      "summary": "Some summary"
+      "tags": ["tag1"]  // Missing comma
     }
     ```
     """
     with pytest.raises(ValueError, match="Parsing error"):
-        parse_completion_with_schema(completion, ArticleMetadata)
+        parse_completion_with_schema(completion, Article)
 
 
-def test_article_metadata_author_year_title():
+def test_article_author_year_title():
     """Test the author_year_title property."""
     # Test multiple authors
-    metadata = ArticleMetadata(
-        title="Test Title", author="John Doe, Jane Smith", year="2024"
+    article = Article(
+        title="Test Title",
+        author="John Doe, Jane Smith",
+        year="2024",
+        summary="Test summary",
+        tags=["test"],
     )
-    assert metadata.author_year_title == "Doe et al (2024) Test Title"
+    assert article.author_year_title == "Doe et al (2024) Test Title"
 
     # Test single author
-    metadata = ArticleMetadata(title="Test Title", author="John Doe", year="2024")
-    assert metadata.author_year_title == "Doe (2024) Test Title"
+    article = Article(
+        title="Test Title",
+        author="John Doe",
+        year="2024",
+        summary="Test summary",
+        tags=["test"],
+    )
+    assert article.author_year_title == "Doe (2024) Test Title"
 
     # Test missing fields
-    metadata = ArticleMetadata()
-    assert metadata.author_year_title == "  "  # Empty string for missing fields
+    article = Article(summary="Test summary", tags=["test"])
+    assert article.author_year_title == "  "  # Empty string for missing fields
 
 
-def test_article_metadata_optional_fields():
-    """Test that all fields are optional and have proper defaults."""
-    metadata = ArticleMetadata()
-    assert metadata.title is None
-    assert metadata.author is None
-    assert metadata.year is None
-    assert metadata.paper_url is None
-    assert metadata.date_added is not None  # Should be auto-generated
+def test_article_required_and_optional_fields():
+    """Test that summary and tags are required, metadata fields are optional."""
+    # Should work with required fields
+    article = Article(summary="Test summary", tags=["test"])
+    assert article.summary == "Test summary"
+    assert article.tags == ["test"]
+    assert article.title is None
+    assert article.author is None
+    assert article.year is None
+    assert article.paper_url is None
+    assert article.date_added is not None  # Should be auto-generated
