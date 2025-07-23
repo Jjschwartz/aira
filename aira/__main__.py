@@ -2,6 +2,7 @@
 
 import click
 
+from aira.chat import chat_source
 from aira.ingest import ingest_source
 from aira.summarize import summarize_source
 from aira.tag import tag_source
@@ -59,8 +60,11 @@ def tag(source: str):
 def chat(source: str):
     """Start interactive chat mode for discussing an article."""
     click.echo(f"Starting chat mode for source: {source}")
-    click.echo("Interactive chat mode is not yet implemented.")
-    # TODO: Implement interactive chat functionality
+    try:
+        chat_source(source)
+    except (ValueError, RuntimeError) as e:
+        click.echo(f"Error starting chat: {e}")
+        raise click.ClickException(str(e))
 
 
 if __name__ == "__main__":

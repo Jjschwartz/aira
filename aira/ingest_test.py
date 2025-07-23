@@ -17,10 +17,15 @@ EXAMPLE_METADATA_COMPLETION = """Here is the extracted metadata:
 
 def test_parse_article_metadata_good():
     """Test parsing valid ArticleMetadata from completion."""
-    metadata = parse_completion_with_schema(EXAMPLE_METADATA_COMPLETION, ArticleMetadata)
+    metadata = parse_completion_with_schema(
+        EXAMPLE_METADATA_COMPLETION, ArticleMetadata
+    )
     assert isinstance(metadata, ArticleMetadata)
     assert metadata.title == "Self-Taught Evaluators"
-    assert metadata.author == "Tianlu Wang, Ilia Kulikov, Olga Golovneva, Ping Yu, Weizhe Yuan, Jane Dwivedi-Yu, Richard Yuanzhe Pang, Maryam Fazel-Zarandi, Jason Weston, Xian Li"
+    assert (
+        metadata.author
+        == "Tianlu Wang, Ilia Kulikov, Olga Golovneva, Ping Yu, Weizhe Yuan, Jane Dwivedi-Yu, Richard Yuanzhe Pang, Maryam Fazel-Zarandi, Jason Weston, Xian Li"
+    )
     assert metadata.year == "2024"
     assert metadata.date_added is not None  # Should be auto-generated
     assert metadata.paper_url is None  # Not set in completion
@@ -46,20 +51,14 @@ def test_article_metadata_author_year_title():
     """Test the author_year_title property."""
     # Test multiple authors
     metadata = ArticleMetadata(
-        title="Test Title",
-        author="John Doe, Jane Smith",
-        year="2024"
+        title="Test Title", author="John Doe, Jane Smith", year="2024"
     )
     assert metadata.author_year_title == "Doe et al (2024) Test Title"
-    
+
     # Test single author
-    metadata = ArticleMetadata(
-        title="Test Title",
-        author="John Doe",
-        year="2024"
-    )
+    metadata = ArticleMetadata(title="Test Title", author="John Doe", year="2024")
     assert metadata.author_year_title == "Doe (2024) Test Title"
-    
+
     # Test missing fields
     metadata = ArticleMetadata()
     assert metadata.author_year_title == "  "  # Empty string for missing fields

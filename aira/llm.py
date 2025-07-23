@@ -1,6 +1,6 @@
 import json
 import re
-from typing import Type
+from typing import Iterator, Type
 
 import anthropic
 from pydantic import BaseModel
@@ -33,6 +33,42 @@ def get_completion(source_content: ContentT, prompt: str) -> str:
         messages=[{"role": "user", "content": content}],
     )
     return response.content[0].text
+
+
+def get_streaming_completion(
+    source_content: ContentT, prompt: str, conversation_history: list = None
+) -> Iterator[str]:
+    """Get streaming completion from AI model for chat functionality.
+
+    Args:
+        source_content: Normalized content to process
+        prompt: Current user message
+        conversation_history: List of previous messages in conversation
+
+    Yields:
+        Text chunks from the streaming response
+    """
+    client = anthropic.Anthropic()
+
+    # Build messages from conversation history
+    messages = []
+    if conversation_history:
+        messages.extend(conversation_history)
+
+    # Add current message with source content and user prompt
+    content = [source_content, {"type": "text", "text": prompt}]
+    messages.append({"role": "user", "content": content})
+
+    response = client.messages.create(
+        model=config.model_name,
+        max_tokens=config.max_tokens,
+        messages=messages,
+        stream=True,
+    )
+
+    for chunk in response:
+        if chunk.type == "content_block_delta" and hasattr(chunk.delta, "text"):
+            yield chunk.delta.text
 
 
 def parse_json_from_completion(completion: str) -> str:
