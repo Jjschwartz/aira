@@ -1,6 +1,7 @@
 """Core ingestion functions for processing various source types."""
 
 import json
+import time
 from datetime import datetime
 
 import click
@@ -38,20 +39,26 @@ def ingest_source(
         ValueError: If source type cannot be determined or handled
         RuntimeError: If processing fails
     """
+    time_start = time.time()
     click.echo(f"Ingesting content from source: {source}")
     source_content = parse_source(source)
+
+    click.echo("Extracting metadata...")
     metadata = extract_metadata(source, source_content)
-    click.echo(f"Extracted metadata: {metadata}")
+    click.secho(f"Successfully extracted metadata: {metadata}", fg="green")
 
     output_path = config.output_directory / f"{metadata.author_year_title}.md"
     if output_path.exists() and not overwrite_existing:
-        click.echo(
-            f"File already exists: {output_path}. Skipping... (use --overwrite to overwrite)"
+        click.secho(
+            f"File already exists: {output_path}. Skipping... (use --overwrite to overwrite)",
+            fg="yellow",
         )
         return
 
     if summarize:
         summary = summarize_content(source_content)
+    else:
+        summary = None
 
     tags_list = [config.read_later_tag]
     if tag:
@@ -62,9 +69,11 @@ def ingest_source(
     click.echo("Generating markdown output...")
     md_output = format_to_markdown(metadata, summary, tags)
 
-    click.echo("Writing markdown output to file...")
+    click.echo(f"Writing markdown output to file to '{output_path}'")
     output_path.write_text(md_output)
-    click.echo(md_output)
+
+    time_taken = time.time() - time_start
+    click.secho(f"Successfully ingested {source=} in {time_taken:.2f}s", fg="green")
 
 
 def get_extract_metadata_prompt_template() -> str:

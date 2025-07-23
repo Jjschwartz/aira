@@ -2,9 +2,8 @@
 
 import click
 
-from aira.config import config
 from aira.ingest import ingest_source
-from aira.summarize import summarize_content, summarize_source
+from aira.summarize import summarize_source
 
 
 @click.group()
@@ -23,14 +22,11 @@ def cli():
 @click.option("--overwrite", is_flag=True, help="Overwrite existing file")
 def ingest(source: str, summarize: bool, tag: bool, overwrite: bool):
     """Ingest and parse content from URL or local file path."""
-    click.echo(f"Ingesting content from source: {source}")
-
     try:
         ingest_source(source, summarize, tag, overwrite)
     except (ValueError, RuntimeError) as e:
         click.echo(f"Error ingesting source: {e}")
         raise click.ClickException(str(e))
-    click.echo(f"Successfully ingested content from {source=}")
 
 
 @cli.command()
@@ -43,7 +39,6 @@ def summarize(source: str):
     except (ValueError, RuntimeError) as e:
         click.echo(f"Error summarizing source: {e}")
         raise click.ClickException(str(e))
-    click.echo(f"Successfully summarized content from {source=}")
 
 
 @cli.command()

@@ -50,8 +50,9 @@ def parse_source(source: str) -> ContentT:
         else:
             raise ValueError(f"Unsupported file type: {file_path.suffix}")
 
-    click.echo(
-        f"Successfully ingested content of type: {output.get('type', 'unknown')}"
+    click.secho(
+        f"Successfully loaded content of type: {output.get('type', 'unknown')}",
+        fg="green",
     )
     return output
 

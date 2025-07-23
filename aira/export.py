@@ -9,14 +9,13 @@ def format_to_markdown(
     tags: ArticleTags | None = None,
 ) -> str:
     """Export article data to a markdown file."""
-    output = ["\n"]
-    output.append(f"[[{metadata.date_added}]]")
+    output = [f"[[{metadata.date_added}]]"]
 
     if metadata.paper_url:
         output.append(f"\n[paper]({metadata.paper_url})")
 
     if tags:
-        tag_line = " #".join(tags.tags)
+        tag_line = " ".join([f"#{tag}" for tag in tags.tags])
         output.append(f"\n{tag_line}")
 
     if summary:
