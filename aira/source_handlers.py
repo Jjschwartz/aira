@@ -8,11 +8,19 @@ import base64
 from pathlib import Path
 from urllib.parse import urlparse
 
+import click
 import requests
 from bs4 import BeautifulSoup
 
 from aira.config import config
-from aira.types import ContentT
+from aira.types import ContentT, SourceType
+
+
+def get_source_type(source: str) -> SourceType:
+    """Get the type of source."""
+    if source.startswith(("http://", "https://")):
+        return "url"
+    return "file"
 
 
 def parse_source(source: str) -> ContentT:
@@ -23,18 +31,14 @@ def parse_source(source: str) -> ContentT:
 
     Returns:
         A dictionary in LLM message block format with normalized content
-
-    Raises:
-        ValueError: If source type cannot be determined or handled
-        RuntimeError: If processing fails
     """
-    # Detect source type
-    if source.startswith(("http://", "https://")):
+    source_type = get_source_type(source)
+    if source_type == "url":
         # It's a URL - determine if it's PDF or HTML
         if _is_pdf_url(source):
-            return handle_pdf_url(source)
+            output = handle_pdf_url(source)
         else:
-            return handle_html_url(source)
+            output = handle_html_url(source)
     else:
         # It's a file path
         file_path = Path(source)
@@ -42,21 +46,18 @@ def parse_source(source: str) -> ContentT:
             raise ValueError(f"File does not exist: {file_path}")
 
         if file_path.suffix.lower() == ".pdf":
-            return handle_pdf_file(source)
+            output = handle_pdf_file(source)
         else:
             raise ValueError(f"Unsupported file type: {file_path.suffix}")
 
+    click.echo(
+        f"Successfully ingested content of type: {output.get('type', 'unknown')}"
+    )
+    return output
+
 
 def _is_pdf_url(url: str) -> bool:
-    """Determine if a URL points to a PDF file.
-
-    Args:
-        url: The URL to check
-
-    Returns:
-        True if the URL appears to point to a PDF, False otherwise
-    """
-    # Check if URL ends with .pdf
+    """Determine if a URL points to a PDF file."""
     parsed = urlparse(url)
     if parsed.path.lower().endswith(".pdf"):
         return True
@@ -72,14 +73,7 @@ def _is_pdf_url(url: str) -> bool:
 
 
 def handle_pdf_url(source: str) -> ContentT:
-    """Handle PDF from URL.
-
-    Args:
-        source: URL pointing to a PDF file
-
-    Returns:
-        LLM message block with PDF content as URL reference
-    """
+    """Handle PDF from URL."""
     try:
         # For PDF URLs, we can use the URL directly in the message block
         return {"type": "document", "source": {"type": "url", "url": source}}
@@ -88,14 +82,7 @@ def handle_pdf_url(source: str) -> ContentT:
 
 
 def handle_pdf_file(source: str) -> ContentT:
-    """Handle PDF from local file.
-
-    Args:
-        source: Path to a local PDF file
-
-    Returns:
-        LLM message block with PDF content as base64 encoded data
-    """
+    """Handle PDF from local file."""
     try:
         file_path = Path(source)
 
@@ -118,14 +105,7 @@ def handle_pdf_file(source: str) -> ContentT:
 
 
 def handle_html_url(source: str) -> ContentT:
-    """Handle HTML content from URL (blogs, articles, etc.).
-
-    Args:
-        source: URL pointing to an HTML page
-
-    Returns:
-        LLM message block with extracted text content
-    """
+    """Handle HTML content from URL (blogs, articles, etc.)."""
     try:
         # Fetch the HTML content
         response = requests.get(source, timeout=config.timeout)

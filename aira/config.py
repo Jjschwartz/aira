@@ -10,12 +10,16 @@ class Config(BaseModel):
     max_tokens: int = 8000
 
     # Output settings
-    output_directory: Path = Path.home() / "Documents" / "main" / "papers" / "toread"
     output_format: Literal["obsidian", "markdown"] = "obsidian"
+    output_directory: Path = Path.home() / "Documents" / "main" / "papers" / "toread"
+
+    # tag settings
+    read_later_tag: str = "read-later"
+    skimmed_tag: str = "skimmed"
+    read_tag: str = "read"
 
     # Processing settings
     timeout: int = Field(default=10, gt=0)
-    multi_modal: bool = False
 
 
 # Global config instance

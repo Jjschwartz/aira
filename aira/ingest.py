@@ -1,49 +1,128 @@
 """Core ingestion functions for processing various source types."""
 
-from aira.source_handlers import parse_source
-from aira.types import ContentT
+import json
+from datetime import datetime
+
+import click
+
+from aira.config import config
+from aira.export import format_to_markdown
+from aira.llm import get_completion, parse_completion_with_schema
+from aira.source_handlers import get_source_type, parse_source
+from aira.summarize import summarize_content
+from aira.tag import tag_content
+from aira.types import ArticleMetadata, ArticleTags, ContentT
+
+# TODO: add extraction of other urls from the paper (e.g. code, website, model weights, etc)
 
 
-def ingest_source(source: str) -> ContentT:
-    """Ingest content from a source (URL or file path).
-    
+def ingest_source(
+    source: str,
+    summarize: bool = False,
+    tag: bool = False,
+    overwrite_existing: bool = False,
+) -> None:
+    """Ingest content from a source.
+
     This is the main entry point for ingesting content from various sources.
-    It normalizes different source types into a common format for processing.
-    
+    It will read the content from the source, extract metadata, and then optionally
+    summarize and tag the content, before writing to a file.
+
     Args:
         source: The source to ingest (URL or file path)
-        
+
     Returns:
         Normalized content in LLM message block format
-        
+
     Raises:
         ValueError: If source type cannot be determined or handled
         RuntimeError: If processing fails
     """
-    return parse_source(source)
+    click.echo(f"Ingesting content from source: {source}")
+    source_content = parse_source(source)
+    metadata = extract_metadata(source, source_content)
+    click.echo(f"Extracted metadata: {metadata}")
+
+    output_path = config.output_directory / f"{metadata.author_year_title}.md"
+    if output_path.exists() and not overwrite_existing:
+        click.echo(
+            f"File already exists: {output_path}. Skipping... (use --overwrite to overwrite)"
+        )
+        return
+
+    if summarize:
+        summary = summarize_content(source_content)
+
+    tags_list = [config.read_later_tag]
+    if tag:
+        generated_tags = tag_content(source_content)
+        tags_list.extend(generated_tags.tags)
+    tags = ArticleTags(tags=tags_list)
+
+    click.echo("Generating markdown output...")
+    md_output = format_to_markdown(metadata, summary, tags)
+
+    click.echo("Writing markdown output to file...")
+    output_path.write_text(md_output)
+    click.echo(md_output)
 
 
-def extract_metadata(source_content: ContentT) -> dict:
+def get_extract_metadata_prompt_template() -> str:
+    """Generate the prompt template with JSON schema."""
+    schema = ArticleMetadata.model_json_schema()
+
+    return f"""Please extract the following information from the provided content and return it as a JSON object in ```json blocks.
+
+Requirements:
+1. Title: Use Camel case for the title, with capitals used for first letter of most words, except acronyms where full caps is used.
+2. Author: Comma-separated list of authors
+3. Year: Year of publication  
+4. Do not fill in paper_url or date_added fields - these will be handled separately
+
+Expected JSON schema:
+{json.dumps(schema, indent=2)}
+
+Please return your response in the following format:
+```json
+{{
+  "title": "Paper Title Here",
+  "author": "First Author, Second Author",
+  "year": "2024",
+}}
+```
+"""
+
+
+def extract_metadata(source: str, source_content: ContentT) -> ArticleMetadata:
     """Extract metadata from ingested content.
-    
+
     This function will extract basic metadata from the content such as
     content type, source information, etc.
-    
+
     Args:
         source_content: The normalized content from ingest_source
-        
+
     Returns:
-        Dictionary containing extracted metadata
+        ArticleMetadata object
     """
-    metadata = {
-        "content_type": source_content.get("type", "unknown"),
-    }
-    
-    # Add source-specific metadata
-    if source_content.get("type") == "document":
-        source_info = source_content.get("source", {})
-        metadata["source_type"] = source_info.get("type", "unknown")
-        if source_info.get("type") == "url":
-            metadata["source_url"] = source_info.get("url")
-    
-    return metadata
+
+    prompt = get_extract_metadata_prompt_template()
+    completion = get_completion(source_content=source_content, prompt=prompt)
+
+    metadata = parse_completion_with_schema(completion, ArticleMetadata)
+
+    date_added = datetime.now().strftime("%Y-%m-%d")
+    source_type = get_source_type(source)
+
+    if source_type == "url":
+        paper_url = source
+    else:
+        paper_url = None
+
+    return ArticleMetadata(
+        title=metadata.title,
+        author=metadata.author,
+        year=metadata.year,
+        paper_url=paper_url,
+        date_added=date_added,
+    )
