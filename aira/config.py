@@ -67,6 +67,7 @@ class Config(BaseModel):
         "llm/self-supervised",
         "llm/synthetic-data",
         "read-later",
+        "robotics",
         "rl",
         "rl/offline",
         "rl/poligy-gradient",
