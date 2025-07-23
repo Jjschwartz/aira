@@ -36,7 +36,7 @@ def summarize_content(source_content: ContentT) -> ArticleSummary:
     prompt = get_summarize_prompt_template()
     completion = get_completion(source_content=source_content, prompt=prompt)
     article_summary = parse_completion_with_schema(completion, ArticleSummary)
-    click.echo("Summary successfully generated")
+    click.secho("Summary successfully generated", fg="green")
     return article_summary
 
 

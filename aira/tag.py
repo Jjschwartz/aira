@@ -56,6 +56,11 @@ Focus on:
 4. Application areas
 5. Technical approaches
 
+Formatting instructions:
+- Use lowercase for tags, e.g. using "ai" instead of "AI", "llm" instead of "LLM", etc.
+- Use hyphens for tags with multiple words, e.g. "ai-agent" instead of "AI Agent" and "machine-learning" instead of "Machine Learning"
+- Always prefer the acronym for tags where there is a common acronym, e.g. "llm" instead of "large language model", "ai" instead of "artificial intelligence", etc.
+
 Expected JSON schema:
 {json.dumps(schema, indent=2)}
 

@@ -13,6 +13,11 @@ class Config(BaseModel):
     output_format: Literal["obsidian", "markdown"] = "obsidian"
     output_directory: Path = Path.home() / "Documents" / "main" / "papers" / "toread"
 
+    # Template settings
+    template_file: Path = (
+        Path.home() / "Documents" / "templates" / "paper_summary_template.md"
+    )
+
     # tag settings
     read_later_tag: str = "read-later"
     skimmed_tag: str = "skimmed"
