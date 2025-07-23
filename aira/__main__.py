@@ -4,6 +4,7 @@ import click
 
 from aira.ingest import ingest_source
 from aira.summarize import summarize_source
+from aira.tag import tag_source
 
 
 @click.group()
@@ -46,8 +47,11 @@ def summarize(source: str):
 def tag(source: str):
     """Generate tags for an article from URL or local file path."""
     click.echo(f"Generating tags for source: {source}")
-    click.echo("Tag generation is not yet implemented.")
-    # TODO: Implement tag generation functionality
+    try:
+        tag_source(source)
+    except (ValueError, RuntimeError) as e:
+        click.echo(f"Error tagging source: {e}")
+        raise click.ClickException(str(e))
 
 
 @cli.command()
