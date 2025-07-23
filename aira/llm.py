@@ -28,21 +28,25 @@ def get_completion(source_content: ContentT, prompt: str) -> str:
     content = [source_content, {"type": "text", "text": prompt}]
 
     response = client.messages.create(
-        model=config.model_name,
         max_tokens=config.max_tokens,
         messages=[{"role": "user", "content": content}],
+        model=config.model_name,
     )
     return response.content[0].text
 
 
 def get_streaming_completion(
-    source_content: ContentT, prompt: str, conversation_history: list = None
+    source_content: ContentT,
+    prompt: str,
+    system_prompt: str | None = None,
+    conversation_history: list[dict] | None = None,
 ) -> Iterator[str]:
     """Get streaming completion from AI model for chat functionality.
 
     Args:
         source_content: Normalized content to process
         prompt: Current user message
+        system_prompt: System prompt to use for the model
         conversation_history: List of previous messages in conversation
 
     Yields:
@@ -60,9 +64,10 @@ def get_streaming_completion(
     messages.append({"role": "user", "content": content})
 
     response = client.messages.create(
-        model=config.model_name,
         max_tokens=config.max_tokens,
         messages=messages,
+        model=config.model_name,
+        system=system_prompt,
         stream=True,
     )
 

@@ -37,13 +37,9 @@ def chat_source(source: str) -> None:
         )
     )
 
-    conversation_history = []
-
     system_prompt = get_chat_system_prompt()
-    conversation_history.append(
-        {"role": "assistant", "content": [{"type": "text", "text": system_prompt}]}
-    )
 
+    conversation_history = []
     while True:
         try:
             user_input = Prompt.ask(
@@ -66,7 +62,10 @@ def chat_source(source: str) -> None:
         response_text = ""
         with Live(console=console, refresh_per_second=10) as live:
             for chunk in get_streaming_completion(
-                source_content, user_input, conversation_history
+                source_content,
+                user_input,
+                system_prompt,
+                conversation_history,
             ):
                 response_text += chunk
                 # Update display with current response
