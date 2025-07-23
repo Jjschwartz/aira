@@ -7,7 +7,7 @@ from datetime import datetime
 import click
 
 from aira.config import config
-from aira.export import format_to_markdown
+from aira.export import format_title, format_to_markdown
 from aira.llm import get_completion, parse_completion_with_schema
 from aira.source_handlers import get_source_type, parse_source
 from aira.types import Article, ContentT
@@ -46,7 +46,8 @@ def ingest_source(
 
     click.secho(f"Successfully extracted article: {article.title}", fg="green")
 
-    output_path = config.output_directory / f"{article.author_year_title}.md"
+    formatted_title = format_title(article.title)
+    output_path = config.output_directory / f"{formatted_title}.md"
     if output_path.exists() and not overwrite_existing:
         click.secho(
             f"File already exists: {output_path}. Skipping... (use --overwrite to overwrite)",

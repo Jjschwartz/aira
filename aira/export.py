@@ -86,3 +86,18 @@ def format_to_markdown(article: Article) -> str:
         tags=tag_line,
         summary=article.summary,
     )
+
+
+def format_title(title: str) -> str:
+    """Format title to be used in the markdown file.
+
+    Args:
+        title: Title of the paper
+    """
+    # obsidian doesn't support ':' in file names,
+    # so we need to replace them with '-' making sure to handle spaces so we get "x - y"
+    formatted_title = title.replace(" : ", " - ")
+    formatted_title = formatted_title.replace(": ", " - ")
+    # fallback in case of something like "x:y", replace with "x-y"
+    formatted_title = formatted_title.replace(":", "-")
+    return formatted_title
