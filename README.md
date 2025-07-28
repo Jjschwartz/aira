@@ -29,13 +29,33 @@ aira --help
 
 ## Usage
 
+Now that you have installed the package, you can use the following commands to get started.
+
+> **Note**: The following commands can also be run from the `aira` directory with `uv run aira <command>`.
+
+### Get help
+
 ```bash
-aira summarize -u https://arxiv.org/abs/2106.05904
+aira --help
+```
+
+### Ingest a paper
+
+Ingest a paper from a source (url, file, etc) and create a new note in the read-later folder.
+
+```bash
+aira ingest https://arxiv.org/abs/2106.05904
+```
+
+### Chat with a paper
+
+Start interactive chat mode, think claude code but for papers and documents.
+
+```bash
+aira chat https://arxiv.org/abs/2106.05904
 ```
 
 ## Skills
 
-- **Import** - take in source and returns metadata
-- **Summarize** - take in source and returns AI summary in chosen template (could be part of 2, or standalone)
-- **Tag** - take in source and return set of tags, (could be part of 2, or standalone)
+- **Ingest** - take in source and creates a new note in the read-later folder, includes extracting metadata, generating an AI summary, generating tags, and adding the date-added date to the note
 - **Chat** - takes in source and starts interactive chat mode, think claude code but for papers and documents

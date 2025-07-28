@@ -36,7 +36,8 @@ Commands for development:
 ### Application Commands
 
 - **Get help**: `aira --help`
-- **Summarize source**: `aira summarize <source>`
+- **Ingest**: `aira ingest <source>` - ingests a source and creates a new note in the read-later folder
+- **Chat**: `aira chat <source>` - starts interactive chat mode, think claude code but for papers and documents
 
 ## Testing
 
