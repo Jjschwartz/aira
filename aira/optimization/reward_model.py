@@ -30,7 +30,7 @@ class RewardModel(dspy.Module):
 
     def forward(self, source: str, title: str, content: str) -> dspy.Prediction:
         """Evaluate the quality of generated markdown."""
-        source_content = parse_source(source, always_include_content=True)
+        source_content = parse_source(source)
         return self.evaluate(source=source_content, title=title, content=content)
 
 
