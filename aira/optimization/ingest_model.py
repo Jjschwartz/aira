@@ -10,7 +10,7 @@ from aira.export import format_title, format_to_markdown
 from aira.llm import parse_completion_with_schema
 from aira.optimization.dataset import DataExample
 from aira.optimization.reward_model import parse_quality_score
-from aira.source_handlers import get_source_type, parse_source
+from aira.source_handlers import get_source_type
 from aira.types import Article
 
 
@@ -36,13 +36,14 @@ class IngestModel(dspy.Module):
 
     def forward(self, source: str) -> dspy.Prediction:
         """Generate complete article from source content."""
-        source_content = parse_source(source)
-        return self.generate(source=source_content)
+        return self.generate(source=source)
 
 
 def parse_article_from_prediction(prediction: dspy.Prediction, source: str) -> Article:
     """Parse Article object from DSPy prediction."""
     article = parse_completion_with_schema(prediction.article_json, Article)
+
+    # TODO handle source content and source url
 
     date_added = article.date_added or datetime.now().strftime("%Y-%m-%d")
 

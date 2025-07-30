@@ -41,12 +41,3 @@ def configure_dspy(
     dspy.configure(lm=lm)
 
     print(f"Configured DSPy with model: {model}")
-
-
-# Default optimization settings
-OPTIMIZATION_CONFIG = {
-    "max_bootstrapped_demos": 8,
-    "max_labeled_demos": 16,
-    "num_candidate_programs": 16,
-    "num_threads": 4,
-}

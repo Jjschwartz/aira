@@ -1,14 +1,16 @@
 import argparse
+from datetime import datetime
 from pathlib import Path
 from typing import List
 
 import dspy
 
-from aira.optimization.config import OPTIMIZATION_CONFIG, configure_dspy
+from aira.optimization.config import configure_dspy
 from aira.optimization.dataset import (
     DataExample,
     load_dataset,
     print_dataset_stats,
+    replace_source_with_downloaded_source,
     split_dataset,
 )
 from aira.optimization.reward_model import (
@@ -21,16 +23,7 @@ from aira.optimization.reward_model import (
 def optimize_reward_model(
     train_examples: List[DataExample], val_examples: List[DataExample], output_dir: Path
 ) -> RewardModel:
-    """Optimize the reward model using DSPy.
-
-    Args:
-        train_examples: Training examples with (x, y, r) format
-        val_examples: Validation examples
-        output_dir: Directory to save optimized model
-
-    Returns:
-        Optimized reward model
-    """
+    """Optimize the reward model using DSPy."""
     print("=" * 50)
     print("STAGE 1: Optimizing Reward Model")
     print("=" * 50)
@@ -45,9 +38,10 @@ def optimize_reward_model(
         dspy_example = dspy.Example(
             source=example.source,
             title=example.title,
+            tags=example.tags,
             content=example.content,
             quality_score=example.quality_score,
-        ).with_inputs("source", "title", "content")
+        ).with_inputs("source", "title", "tags", "content")
 
         dspy_train_examples.append(dspy_example)
 
@@ -57,9 +51,10 @@ def optimize_reward_model(
         dspy_example = dspy.Example(
             source=example.source,
             title=example.title,
+            tags=example.tags,
             content=example.content,
             quality_score=example.quality_score,
-        ).with_inputs("source", "title", "content")
+        ).with_inputs("source", "title", "tags", "content")
 
         dspy_val_examples.append(dspy_example)
 
@@ -67,10 +62,18 @@ def optimize_reward_model(
     print(f"Validation set size: {len(dspy_val_examples)}")
 
     # Use BootstrapFewShot optimizer for reward model
-    optimizer = dspy.BootstrapFewShot(
+    optimizer = dspy.MIPROv2(
         metric=reward_metric,
-        max_bootstrapped_demos=OPTIMIZATION_CONFIG["max_bootstrapped_demos"],
-        max_labeled_demos=OPTIMIZATION_CONFIG["max_labeled_demos"],
+        auto="medium",  # can be ["light", "medium", "heavy"],
+        # prompt_model=<model_name>,
+        # task_model=<model_name>,
+        # teacher_settings=<dict | None>,
+        # max_bootstrapped_demos=4,
+        # max_labeled_demos=4,
+        # num_candidates=<int | None>,
+        # max_errors=<int | None>,
+        # seed=9,
+        # init_temperature=0.5,
     )
 
     # Compile the reward model
@@ -78,6 +81,13 @@ def optimize_reward_model(
     compiled_reward_model = optimizer.compile(
         reward_model, trainset=dspy_train_examples
     )
+
+    print(f"Compiled reward model: {compiled_reward_model}")
+    # Save the optimized reward model
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    reward_model_path = output_dir / f"reward_model_{timestamp}.json"
+    compiled_reward_model.save(reward_model_path)
+    print(f"Saved optimized reward model to: {reward_model_path}")
 
     # Evaluate on validation set
     print("Evaluating reward model on validation set...")
@@ -88,6 +98,7 @@ def optimize_reward_model(
             pred = compiled_reward_model(
                 source=example.source,
                 title=example.title,
+                tags=example.tags,
                 content=example.content,
             )
 
@@ -108,10 +119,6 @@ def optimize_reward_model(
     avg_val_score = sum(val_scores) / len(val_scores) if val_scores else 0.0
     print(f"\nReward Model Validation Accuracy: {avg_val_score:.3f}")
 
-    # Save the optimized reward model
-    reward_model_path = output_dir / "reward_model.json"
-    compiled_reward_model.save(reward_model_path)
-    print(f"Saved optimized reward model to: {reward_model_path}")
     return compiled_reward_model
 
 
@@ -149,6 +156,18 @@ def main():
     # Load and split dataset
     print("Loading dataset...")
     examples = load_dataset(args.dataset)
+    og_examples_count = len(examples)
+    print(f"Loaded {og_examples_count} examples")
+    examples = replace_source_with_downloaded_source(
+        examples,
+        model_name=args.model,
+        token_limit=100_000,  # leave space for the prompt and other context
+        filter_non_downloadable=True,
+    )
+    filtered_examples_count = len(examples)
+    print(
+        f"Filtered out {og_examples_count - filtered_examples_count} examples. {filtered_examples_count} examples remain."
+    )
     print_dataset_stats(examples)
 
     train_examples, val_examples = split_dataset(examples, args.train_ratio)

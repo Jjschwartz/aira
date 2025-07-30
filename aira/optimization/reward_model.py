@@ -11,11 +11,11 @@ from aira.source_handlers import parse_source
 class RewardModelSignature(dspy.Signature):
     """Signature for evaluating the quality of AIRA ingest output."""
 
-    source = dspy.InputField(desc="Content of the original source")
-    title = dspy.InputField(desc="Title of the paper or article")
-    tags = dspy.InputField(desc="List of tags for the paper or article")
-    content = dspy.InputField(desc="Markdown formatted summary of the document")
-    quality_score = dspy.OutputField(
+    source: str = dspy.InputField(desc="Content of the original source")
+    title: str = dspy.InputField(desc="Title of the paper or article")
+    tags: list[str] = dspy.InputField(desc="List of tags for the paper or article")
+    content: str = dspy.InputField(desc="Markdown formatted summary of the document")
+    quality_score: float = dspy.OutputField(
         desc="Quality score of the tags and content between 0.0 and 1.0, where 1.0 is the best quality"
     )
 
@@ -31,32 +31,32 @@ class RewardModel(dspy.Module):
         super().__init__()
         self.evaluate = dspy.ChainOfThought(RewardModelSignature)
 
-    def forward(self, source: str, title: str, content: str) -> dspy.Prediction:
+    def forward(
+        self, source: str, title: str, tags: list[str], content: str
+    ) -> dspy.Prediction:
         """Evaluate the quality of generated markdown."""
-        source_content = parse_source(source)
-        return self.evaluate(source=source_content, title=title, content=content)
+        return self.evaluate(source=source, title=title, tags=tags, content=content)
 
 
 def parse_quality_score(prediction: dspy.Prediction) -> float:
     """Parse quality score from DSPy prediction."""
-    score_text = prediction.quality_score.strip()
-
-    # Try to extract number from text
-    numbers = re.findall(r"\d*\.?\d+", score_text)
-
-    if not numbers:
-        raise ValueError(f"No numeric score found in: {score_text}")
-
-    try:
+    score = prediction.quality_score
+    if isinstance(score, (int, float)):
+        score = float(score)
+    elif isinstance(score, str):
+        score_text = score.strip()
+        # Try to extract number from text
+        numbers = re.findall(r"\d*\.?\d+", score_text)
         score = float(numbers[0])
-        if not (0.0 <= score <= 1.0):
-            raise ValueError(f"Score out of range [0, 1]: {score}")
-        return score
-    except ValueError as e:
-        raise ValueError(f"Could not parse score from '{score_text}': {e}")
+    else:
+        raise ValueError(f"Invalid score type: {type(score)}")
+
+    if not (0.0 <= score <= 1.0):
+        raise ValueError(f"Score out of range [0, 1]: {score}")
+    return score
 
 
-def reward_metric(example: DataExample, pred: dspy.Prediction, trace=None):
+def reward_metric(example: DataExample, pred: dspy.Prediction, trace=None) -> float:
     """Metric function for reward model optimization.
 
     Args:
