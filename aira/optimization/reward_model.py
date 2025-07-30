@@ -13,14 +13,17 @@ class RewardModelSignature(dspy.Signature):
 
     source = dspy.InputField(desc="Content of the original source")
     title = dspy.InputField(desc="Title of the paper or article")
-    content = dspy.InputField(desc="Generated markdown output from AIRA ingest")
-    quality_score = dspy.OutputField(desc="Quality score between 0.0 and 1.0")
+    tags = dspy.InputField(desc="List of tags for the paper or article")
+    content = dspy.InputField(desc="Markdown formatted summary of the document")
+    quality_score = dspy.OutputField(
+        desc="Quality score of the tags and content between 0.0 and 1.0, where 1.0 is the best quality"
+    )
 
 
 class RewardModel(dspy.Module):
     """DSPy module for evaluating ingest output quality.
 
-    This model takes a source URL and generated markdown output,
+    This model takes a source URL, title, tags, and generated markdown output,
     and returns a quality score between 0 and 1.
     """
 

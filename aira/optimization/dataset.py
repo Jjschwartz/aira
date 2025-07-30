@@ -11,7 +11,8 @@ class DataExample(BaseModel):
 
     source: str = Field(..., description="URL to paper or article")
     title: str = Field(..., description="Title of the paper or article")
-    content: str = Field(..., description="String representation of markdown document")
+    tags: list[str] = Field(..., description="List of tags for the paper or article")
+    content: str = Field(..., description="Markdown formatted summary of the document")
     quality_score: float = Field(
         ..., ge=0.0, le=1.0, description="Quality score in range [0, 1]"
     )
