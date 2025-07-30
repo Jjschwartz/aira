@@ -1,5 +1,4 @@
-"""Dataset loading utilities for DSPy optimization."""
-
+import argparse
 from pathlib import Path
 from typing import List
 
@@ -19,18 +18,7 @@ class DataExample(BaseModel):
 
 
 def load_dataset(dataset_path: str | Path) -> List[DataExample]:
-    """Load dataset from JSONL file.
-
-    Args:
-        dataset_path: Path to JSONL file containing dataset
-
-    Returns:
-        List of DataExample objects
-
-    Raises:
-        FileNotFoundError: If dataset file doesn't exist
-        ValueError: If dataset format is invalid
-    """
+    """Load dataset from JSONL file."""
     dataset_path = Path(dataset_path)
 
     if not dataset_path.exists():
@@ -52,15 +40,7 @@ def load_dataset(dataset_path: str | Path) -> List[DataExample]:
 def split_dataset(
     examples: List[DataExample], train_ratio: float = 0.8
 ) -> tuple[List[DataExample], List[DataExample]]:
-    """Split dataset into train and validation sets.
-
-    Args:
-        examples: List of data examples
-        train_ratio: Ratio of examples to use for training
-
-    Returns:
-        Tuple of (train_examples, val_examples)
-    """
+    """Split dataset into train and validation sets."""
     if not (0.0 < train_ratio < 1.0):
         raise ValueError(f"train_ratio must be between 0 and 1, got {train_ratio}")
 
@@ -70,11 +50,7 @@ def split_dataset(
 
 
 def print_dataset_stats(examples: List[DataExample]) -> None:
-    """Print basic statistics about the dataset.
-
-    Args:
-        examples: List of data examples
-    """
+    """Print basic statistics about the dataset."""
     if not examples:
         print("Empty dataset")
         return
@@ -89,14 +65,28 @@ def print_dataset_stats(examples: List[DataExample]) -> None:
 
     # Show reward distribution in bins
     bins = [0.0, 0.25, 0.5, 0.75, 1.0]
-    counts = [0] * (len(bins) - 1)
+    counts = [0] * len(bins)
 
     for reward in rewards:
-        for i in range(len(bins) - 1):
-            if bins[i] <= reward <= bins[i + 1]:
+        for i in range(len(bins)):
+            if (i == len(bins) - 1 and reward == bins[i]) or bins[i] <= reward < bins[
+                i + 1
+            ]:
                 counts[i] += 1
                 break
 
     print("  Reward distribution:")
     for i in range(len(counts)):
-        print(f"    [{bins[i]:.1f}-{bins[i + 1]:.1f}]: {counts[i]} examples")
+        if i == len(bins) - 1:
+            print(f"    [{bins[i]:.2f}-{bins[i]:.2f}]: {counts[i]} examples")
+        else:
+            print(f"    [{bins[i]:.2f}-{bins[i + 1]:.2f}]: {counts[i]} examples")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("dataset_path", type=str)
+    args = parser.parse_args()
+
+    examples = load_dataset(args.dataset_path)
+    print_dataset_stats(examples)
