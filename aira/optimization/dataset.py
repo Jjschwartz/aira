@@ -14,7 +14,9 @@ class DataExample(BaseModel):
     """Single example from the optimization dataset."""
 
     source: str = Field(..., description="URL to paper or article")
-    source_content: str = Field(..., description="Content of the original source")
+    source_content: str | None = Field(
+        None, description="Content of the original source"
+    )
     title: str = Field(..., description="Title of the paper or article")
     tags: list[str] = Field(..., description="List of tags for the paper or article")
     content: str = Field(..., description="Markdown formatted summary of the document")
@@ -31,11 +33,17 @@ def load_dataset(dataset_path: str | Path) -> List[DataExample]:
         raise FileNotFoundError(f"Dataset file not found: {dataset_path}")
 
     examples = []
-    for line in dataset_path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        examples.append(DataExample.model_validate_json(line))
+    with open(dataset_path, "r", encoding="utf-8") as f:
+        for i, line in enumerate(f):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                examples.append(DataExample.model_validate_json(line))
+            except Exception as e:
+                print(f"Error parsing line {i}: {e}")
+                print(f"Problematic line preview: {line[:200]}...")
+                raise e
 
     if not examples:
         raise ValueError(f"No valid examples found in dataset: {dataset_path}")
@@ -121,7 +129,8 @@ def replace_source_with_downloaded_source(
             )
             processed_examples.append(
                 DataExample(
-                    source=parsed_source,
+                    source=example.source,
+                    source_content=parsed_source,
                     title=example.title,
                     tags=example.tags,
                     content=example.content,
@@ -165,16 +174,49 @@ def print_dataset_stats(examples: List[DataExample]) -> None:
         print(f"    {bin_range}: {count} examples")
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("dataset_path", type=str)
-    args = parser.parse_args()
+def process_dataset(
+    dataset_path: str | Path,
+    train_ratio: float = 0.8,
+    seed: int = 42,
+    model_name: str | None = None,
+    token_limit: int | None = None,
+    overwrite: bool = False,
+) -> None:
+    """Process the dataset."""
+    dataset_path = Path(dataset_path)
+    train_examples_path = dataset_path.parent / f"{dataset_path.stem}_train.jsonl"
+    val_examples_path = dataset_path.parent / f"{dataset_path.stem}_val.jsonl"
+    if not overwrite:
+        if train_examples_path.exists():
+            raise FileExistsError(
+                f"Train examples file already exists: {train_examples_path}. Use --overwrite to overwrite."
+            )
+        if val_examples_path.exists():
+            raise FileExistsError(
+                f"Val examples file already exists: {val_examples_path}. Use --overwrite to overwrite."
+            )
 
-    examples = load_dataset(args.dataset_path)
-    print_dataset_stats(examples)
-
-    # Print stats for train and val sets
-    train_examples, val_examples = split_dataset(examples, train_ratio=0.8, seed=42)
+    print("Processing dataset...")
+    print(f"Loading dataset from {dataset_path}")
+    examples = load_dataset(dataset_path)
+    print(f"Loaded {len(examples)} examples")
+    print("Replacing source with downloaded source...")
+    processed_examples = replace_source_with_downloaded_source(
+        examples,
+        model_name=model_name,
+        token_limit=token_limit,
+        filter_non_downloadable=True,
+    )
+    print(
+        f"Successfully processed {len(processed_examples)} examples from {len(examples)} original examples"
+    )
+    print_dataset_stats(processed_examples)
+    train_examples, val_examples = split_dataset(
+        processed_examples, train_ratio=train_ratio, seed=seed
+    )
+    print(
+        f"Split into {len(train_examples)} train and {len(val_examples)} val examples"
+    )
     print("Train set:")
     print("-" * 10)
     print_dataset_stats(train_examples)
@@ -182,3 +224,36 @@ if __name__ == "__main__":
     print("Val set:")
     print("-" * 10)
     print_dataset_stats(val_examples)
+
+    # write train and val examples to jsonl files
+    with open(train_examples_path, "w", encoding="utf-8") as f:
+        for example in train_examples:
+            f.write(example.model_dump_json() + "\n")
+    with open(val_examples_path, "w", encoding="utf-8") as f:
+        for example in val_examples:
+            f.write(example.model_dump_json() + "\n")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("dataset_path", type=str)
+    parser.add_argument("--train-ratio", type=float, default=0.8)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--model-name", type=str, default=None)
+    parser.add_argument("--token-limit", type=int, default=None)
+    parser.add_argument("--process", action="store_true")
+    parser.add_argument("--overwrite", action="store_true")
+    args = parser.parse_args()
+
+    if args.process:
+        process_dataset(
+            args.dataset_path,
+            train_ratio=args.train_ratio,
+            seed=args.seed,
+            model_name=args.model_name,
+            token_limit=args.token_limit,
+            overwrite=args.overwrite,
+        )
+    else:
+        examples = load_dataset(args.dataset_path)
+        print_dataset_stats(examples)

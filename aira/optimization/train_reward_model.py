@@ -37,11 +37,12 @@ def optimize_reward_model(
         # Create input/output pair for reward model
         dspy_example = dspy.Example(
             source=example.source,
+            source_content=example.source_content,
             title=example.title,
             tags=example.tags,
             content=example.content,
             quality_score=example.quality_score,
-        ).with_inputs("source", "title", "tags", "content")
+        ).with_inputs("source", "source_content", "title", "tags", "content")
 
         dspy_train_examples.append(dspy_example)
 
@@ -50,11 +51,12 @@ def optimize_reward_model(
     for example in val_examples:
         dspy_example = dspy.Example(
             source=example.source,
+            source_content=example.source_content,
             title=example.title,
             tags=example.tags,
             content=example.content,
             quality_score=example.quality_score,
-        ).with_inputs("source", "title", "tags", "content")
+        ).with_inputs("source", "source_content", "title", "tags", "content")
 
         dspy_val_examples.append(dspy_example)
 
@@ -64,7 +66,9 @@ def optimize_reward_model(
     # Use BootstrapFewShot optimizer for reward model
     optimizer = dspy.MIPROv2(
         metric=reward_metric,
-        auto="medium",  # can be ["light", "medium", "heavy"],
+        auto="light",  # can be ["light", "medium", "heavy"],
+        max_bootstrapped_demos=0,
+        max_labeled_demos=0,
         # prompt_model=<model_name>,
         # task_model=<model_name>,
         # teacher_settings=<dict | None>,
@@ -97,6 +101,7 @@ def optimize_reward_model(
         try:
             pred = compiled_reward_model(
                 source=example.source,
+                source_content=example.source_content,
                 title=example.title,
                 tags=example.tags,
                 content=example.content,
@@ -125,7 +130,16 @@ def optimize_reward_model(
 def main():
     """Main optimization script."""
     parser = argparse.ArgumentParser(description="Optimize AIRA prompts using DSPy")
-    parser.add_argument("dataset", help="Path to JSONL dataset file")
+    parser.add_argument(
+        "--train-dataset",
+        help="Path to JSONL train dataset file",
+        required=True,
+    )
+    parser.add_argument(
+        "--val-dataset",
+        help="Path to JSONL val dataset file",
+        required=True,
+    )
     parser.add_argument(
         "--output-dir",
         default="./optimized_models",
@@ -155,25 +169,16 @@ def main():
 
     # Load and split dataset
     print("Loading dataset...")
-    examples = load_dataset(args.dataset)
-    og_examples_count = len(examples)
-    print(f"Loaded {og_examples_count} examples")
-    examples = replace_source_with_downloaded_source(
-        examples,
-        model_name=args.model,
-        token_limit=100_000,  # leave space for the prompt and other context
-        filter_non_downloadable=True,
-    )
-    filtered_examples_count = len(examples)
-    print(
-        f"Filtered out {og_examples_count - filtered_examples_count} examples. {filtered_examples_count} examples remain."
-    )
-    print_dataset_stats(examples)
-
-    train_examples, val_examples = split_dataset(examples, args.train_ratio)
-    print(
-        f"\nSplit into {len(train_examples)} training and {len(val_examples)} validation examples"
-    )
+    train_examples = load_dataset(args.train_dataset)
+    print("Train set:")
+    print("-" * 10)
+    print_dataset_stats(train_examples)
+    print("-" * 10)
+    val_examples = load_dataset(args.val_dataset)
+    print("Val set:")
+    print("-" * 10)
+    print_dataset_stats(val_examples)
+    print("-" * 10)
 
     optimize_reward_model(train_examples, val_examples, output_dir)
 

@@ -17,7 +17,9 @@ from aira.types import Article
 class IngestSignature(dspy.Signature):
     """Signature for the complete AIRA ingest process."""
 
-    source = dspy.InputField(desc="Content of the original source")
+    source: str = dspy.InputField(desc="URL to paper or article")
+    source_content: str = dspy.InputField(desc="Content of the original source")
+    # TODO change this to Article object
     article_json = dspy.OutputField(
         desc="Complete article information as markdown including title, author, year, summary, and tags"
     )
@@ -34,9 +36,9 @@ class IngestModel(dspy.Module):
         super().__init__()
         self.generate = dspy.ChainOfThought(IngestSignature)
 
-    def forward(self, source: str) -> dspy.Prediction:
+    def forward(self, source: str, source_content: str) -> dspy.Prediction:
         """Generate complete article from source content."""
-        return self.generate(source=source)
+        return self.generate(source=source, source_content=source_content)
 
 
 def parse_article_from_prediction(prediction: dspy.Prediction, source: str) -> Article:
@@ -87,7 +89,10 @@ def create_ingest_metric(reward_model):
             md_output = format_to_markdown(article)
 
             reward_pred = reward_model(
-                source=source, title=formatted_title, content=md_output
+                source=source,
+                source_content=example.source_content,
+                title=formatted_title,
+                content=md_output,
             )
             quality_score = parse_quality_score(reward_pred)
             return quality_score

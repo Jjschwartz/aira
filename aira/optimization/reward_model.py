@@ -5,13 +5,13 @@ from warnings import warn
 import dspy
 
 from aira.optimization.dataset import DataExample
-from aira.source_handlers import parse_source
 
 
 class RewardModelSignature(dspy.Signature):
     """Signature for evaluating the quality of AIRA ingest output."""
 
-    source: str = dspy.InputField(desc="Content of the original source")
+    source: str = dspy.InputField(desc="URL to paper or article")
+    source_content: str = dspy.InputField(desc="Content of the original source")
     title: str = dspy.InputField(desc="Title of the paper or article")
     tags: list[str] = dspy.InputField(desc="List of tags for the paper or article")
     content: str = dspy.InputField(desc="Markdown formatted summary of the document")
@@ -32,10 +32,21 @@ class RewardModel(dspy.Module):
         self.evaluate = dspy.ChainOfThought(RewardModelSignature)
 
     def forward(
-        self, source: str, title: str, tags: list[str], content: str
+        self,
+        source: str,
+        source_content: str,
+        title: str,
+        tags: list[str],
+        content: str,
     ) -> dspy.Prediction:
         """Evaluate the quality of generated markdown."""
-        return self.evaluate(source=source, title=title, tags=tags, content=content)
+        return self.evaluate(
+            source=source,
+            source_content=source_content,
+            title=title,
+            tags=tags,
+            content=content,
+        )
 
 
 def parse_quality_score(prediction: dspy.Prediction) -> float:

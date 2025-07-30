@@ -218,7 +218,7 @@ def parse_source(
 
     if token_limit is None:
         token_limit = (
-            MODEL_TOKEN_LIMITS.get(model_name, 200_000) if model_name else 200_000
+            MODEL_TOKEN_LIMITS.get(model_name, 100_000) if model_name else 100_000
         )
     resolved_limit = token_limit
 
