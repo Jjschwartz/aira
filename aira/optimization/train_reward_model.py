@@ -10,8 +10,6 @@ from aira.optimization.dataset import (
     DataExample,
     load_dataset,
     print_dataset_stats,
-    replace_source_with_downloaded_source,
-    split_dataset,
 )
 from aira.optimization.reward_model import (
     RewardModel,
@@ -69,15 +67,6 @@ def optimize_reward_model(
         auto="light",  # can be ["light", "medium", "heavy"],
         max_bootstrapped_demos=0,
         max_labeled_demos=0,
-        # prompt_model=<model_name>,
-        # task_model=<model_name>,
-        # teacher_settings=<dict | None>,
-        # max_bootstrapped_demos=4,
-        # max_labeled_demos=4,
-        # num_candidates=<int | None>,
-        # max_errors=<int | None>,
-        # seed=9,
-        # init_temperature=0.5,
     )
 
     # Compile the reward model
@@ -150,12 +139,6 @@ def main():
         choices=["claude-sonnet-4-20250514", "claude-opus-4-20250514"],
         default="claude-sonnet-4-20250514",
         help="Claude model to use",
-    )
-    parser.add_argument(
-        "--train-ratio",
-        type=float,
-        default=0.8,
-        help="Ratio of data to use for training",
     )
     args = parser.parse_args()
 

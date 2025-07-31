@@ -2,15 +2,14 @@
 
 import json
 from datetime import datetime
+from typing import Any, Callable
 from warnings import warn
 
 import dspy
 
 from aira.export import format_title, format_to_markdown
-from aira.llm import parse_completion_with_schema
 from aira.optimization.dataset import DataExample
-from aira.optimization.reward_model import parse_quality_score
-from aira.source_handlers import get_source_type
+from aira.optimization.reward_model import RewardModel, parse_quality_score
 from aira.types import Article
 
 
@@ -19,10 +18,11 @@ class IngestSignature(dspy.Signature):
 
     source: str = dspy.InputField(desc="URL to paper or article")
     source_content: str = dspy.InputField(desc="Content of the original source")
-    # TODO change this to Article object
-    article_json = dspy.OutputField(
-        desc="Complete article information as markdown including title, author, year, summary, and tags"
-    )
+    title: str = dspy.OutputField(desc="Title of the paper or article")
+    author: str = dspy.OutputField(desc="Comma-separated list of authors")
+    year: int = dspy.OutputField(desc="Year of the publication")
+    summary: str = dspy.OutputField(desc="Markdown formatted summary of the document")
+    tags: list[str] = dspy.OutputField(desc="List of tags for the paper or article")
 
 
 class IngestModel(dspy.Module):
@@ -43,39 +43,35 @@ class IngestModel(dspy.Module):
 
 def parse_article_from_prediction(prediction: dspy.Prediction, source: str) -> Article:
     """Parse Article object from DSPy prediction."""
-    article = parse_completion_with_schema(prediction.article_json, Article)
+    title = prediction.title
+    author = prediction.author
+    year = prediction.year
+    summary = prediction.summary
+    tags = prediction.tags
 
-    # TODO handle source content and source url
-
-    date_added = article.date_added or datetime.now().strftime("%Y-%m-%d")
-
-    paper_url = article.paper_url
-    if not paper_url:
-        source_type = get_source_type(source)
-        if source_type == "url":
-            paper_url = source
-        else:
-            paper_url = None
+    date_added = datetime.now().strftime("%Y-%m-%d")
 
     return Article(
-        title=article.title,
-        author=article.author,
-        year=article.year,
-        paper_url=paper_url,
+        title=title,
+        author=author,
+        year=year,
+        paper_url=source,
         date_added=date_added,
-        summary=article.summary,
-        tags=article.tags,
+        summary=summary,
+        tags=tags,
     )
 
 
-def create_ingest_metric(reward_model):
+def create_ingest_metric(
+    reward_model: RewardModel,
+) -> Callable[[DataExample, dspy.Prediction, Any], float]:
     """Create a metric function for ingest model optimization."""
 
     def ingest_metric(example: DataExample, pred: dspy.Prediction, trace=None):
         """Metric function for ingest model optimization.
 
         Args:
-            gold: Expected output (DataExample with expected markdown)
+            example: Expected output (DataExample with expected markdown)
             pred: Predicted output from ingest model
             trace: Optional trace information
 
@@ -92,6 +88,7 @@ def create_ingest_metric(reward_model):
                 source=source,
                 source_content=example.source_content,
                 title=formatted_title,
+                tags=article.tags,
                 content=md_output,
             )
             quality_score = parse_quality_score(reward_pred)

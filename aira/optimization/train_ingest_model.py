@@ -1,6 +1,7 @@
 """Main optimization script for DSPy prompt tuning."""
 
 import argparse
+from datetime import datetime
 from pathlib import Path
 from typing import List
 
@@ -11,11 +12,11 @@ from aira.optimization.dataset import (
     DataExample,
     load_dataset,
     print_dataset_stats,
-    split_dataset,
 )
 from aira.optimization.ingest_model import (
     IngestModel,
     create_ingest_metric,
+    parse_article_from_prediction,
 )
 from aira.optimization.reward_model import (
     RewardModel,
@@ -29,23 +30,12 @@ def optimize_ingest_model(
     reward_model: RewardModel,
     output_dir: Path,
 ) -> IngestModel:
-    """Optimize the ingest model using the reward model.
-
-    Args:
-        train_examples: Training examples
-        val_examples: Validation examples
-        reward_model: Optimized reward model for evaluation
-        output_dir: Directory to save optimized model
-
-    Returns:
-        Optimized ingest pipeline
-    """
+    """Optimize the ingest model using the reward model."""
     print("=" * 50)
     print("STAGE 2: Optimizing Ingest Model")
     print("=" * 50)
 
-    # Create ingest pipeline
-    ingest_pipeline = IngestModel()
+    ingest_model = IngestModel()
 
     # Convert examples to DSPy format for ingest model training
     # For ingest model, we only need the source (x) as input
@@ -54,17 +44,18 @@ def optimize_ingest_model(
     for example in train_examples:
         dspy_example = dspy.Example(
             source=example.source,
-        ).with_inputs("source")
+            source_content=example.source_content,
+        ).with_inputs("source", "source_content")
         dspy_train_examples.append(dspy_example)
 
-    # Convert validation examples
     dspy_val_examples = []
     for example in val_examples:
         # Here we need to include the quality score to use in our validation of the ingest model
         dspy_example = dspy.Example(
             source=example.source,
+            source_content=example.source_content,
             quality_score=example.quality_score,
-        ).with_inputs("source")
+        ).with_inputs("source", "source_content")
         dspy_val_examples.append(dspy_example)
 
     print(f"Training ingest model with {len(dspy_train_examples)} examples")
@@ -76,16 +67,23 @@ def optimize_ingest_model(
     # Use MIPROv2 optimizer for ingest model (more sophisticated)
     optimizer = dspy.MIPROv2(
         metric=ingest_metric,
-        # num_candidates=OPTIMIZATION_CONFIG["num_candidate_programs"],
-        # init_temperature=1.0,
+        auto="light",
+        max_bootstrapped_demos=0,
+        max_labeled_demos=0,
     )
 
-    # Compile the ingest model
     print("Compiling ingest model...")
     compiled_ingest_model = optimizer.compile(
-        ingest_pipeline,
+        ingest_model,
         trainset=dspy_train_examples,
     )
+
+    print(f"Compiled ingest model: {compiled_ingest_model}")
+
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    ingest_model_path = output_dir / f"ingest_model_{timestamp}.json"
+    compiled_ingest_model.save(ingest_model_path)
+    print(f"Saved optimized ingest model to: {ingest_model_path}")
 
     # Evaluate on validation set
     print("Evaluating ingest model on validation set...")
@@ -94,11 +92,17 @@ def optimize_ingest_model(
     for i, example in enumerate(dspy_val_examples):
         try:
             print(f"Evaluating example {i + 1}/{len(dspy_val_examples)}")
-            source, formatted_title, generated_markdown = compiled_ingest_model(
-                source=example.source
+            pred = compiled_ingest_model(
+                source=example.source,
+                source_content=example.source_content,
             )
+            article = parse_article_from_prediction(pred, example.source)
             reward_pred = reward_model(
-                source=source, title=formatted_title, content=generated_markdown
+                source=example.source,
+                source_content=example.source_content,
+                title=article.title,
+                tags=article.tags,
+                content=article.summary,
             )
             quality_score = parse_quality_score(reward_pred)
             original_score = example.quality_score
@@ -114,17 +118,27 @@ def optimize_ingest_model(
     avg_val_score = sum(val_scores) / len(val_scores) if val_scores else 0.0
     print(f"\nIngest Model Average Quality Score: {avg_val_score:.3f}")
 
-    ingest_model_path = output_dir / "ingest_model.json"
-    compiled_ingest_model.save(ingest_model_path)
-    print(f"Saved optimized ingest model to: {ingest_model_path}")
     return compiled_ingest_model
 
 
 def main():
     """Main optimization script."""
     parser = argparse.ArgumentParser(description="Optimize AIRA prompts using DSPy")
-    parser.add_argument("dataset", help="Path to JSONL dataset file")
-    parser.add_argument("reward_model", help="Path to reward model file")
+    parser.add_argument(
+        "--train-dataset",
+        help="Path to JSONL train dataset file",
+        required=True,
+    )
+    parser.add_argument(
+        "--val-dataset",
+        help="Path to JSONL val dataset file",
+        required=True,
+    )
+    parser.add_argument(
+        "--reward-model",
+        help="Path to reward model file",
+        required=True,
+    )
     parser.add_argument(
         "--output-dir",
         default="./optimized_models",
@@ -135,12 +149,6 @@ def main():
         choices=["claude-sonnet-4-20250514", "claude-opus-4-20250514"],
         default="claude-sonnet-4-20250514",
         help="Claude model to use",
-    )
-    parser.add_argument(
-        "--train-ratio",
-        type=float,
-        default=0.8,
-        help="Ratio of data to use for training",
     )
     args = parser.parse_args()
 
@@ -154,15 +162,33 @@ def main():
 
     # Load and split dataset
     print("Loading dataset...")
-    examples = load_dataset(args.dataset)
-    print_dataset_stats(examples)
+    train_examples = load_dataset(args.train_dataset)
+    print("Train set:")
+    print("-" * 10)
+    print_dataset_stats(train_examples)
+    print("-" * 10)
+    val_examples = load_dataset(args.val_dataset)
+    print("Val set:")
+    print("-" * 10)
+    print_dataset_stats(val_examples)
+    print("-" * 10)
 
-    train_examples, val_examples = split_dataset(examples, args.train_ratio)
-    print(
-        f"\nSplit into {len(train_examples)} training and {len(val_examples)} validation examples"
+    print(f"Loading reward model from {args.reward_model}")
+    reward_model = RewardModel()
+    reward_model.load(args.reward_model)
+    print(f"Loaded reward model: {reward_model}")
+
+    print("Testing reward model...")
+    pred = reward_model(
+        source="https://arxiv.org/abs/2109.08664",
+        source_content="testing",
+        title="testing",
+        tags=["testing"],
+        content="testing",
     )
-
-    reward_model = RewardModel().load(args.reward_model)
+    print(f"Pred: {pred}")
+    print(f"Quality score: {parse_quality_score(pred)}")
+    print("Reward model test complete")
 
     optimize_ingest_model(train_examples, val_examples, reward_model, output_dir)
 

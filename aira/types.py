@@ -15,7 +15,7 @@ class Article(BaseModel):
 
     title: str = Field(..., description="The title of the paper or article")
     author: str = Field(..., description="Comma-separated list of authors")
-    year: str = Field(..., description="Year of publication")
+    year: int = Field(..., description="Year of publication")
     paper_url: Optional[str] = Field(
         None, description="URL link to the original paper or blog"
     )
