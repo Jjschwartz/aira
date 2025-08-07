@@ -27,8 +27,8 @@ def get_completion(source_content: ContentT, system_prompt: str) -> str:
 
     response = client.messages.create(
         max_tokens=config.max_tokens,
-        system={"type": "text", "text": system_prompt},
-        messages=[{"role": "user", "content": source_content}],
+        system=[{"type": "text", "text": system_prompt}],
+        messages=[{"role": "user", "content": [source_content]}],
         model=config.model_name,
     )
     return response.content[0].text

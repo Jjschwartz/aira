@@ -3,6 +3,7 @@
 import json
 import time
 from datetime import datetime
+from typing import get_args
 
 import click
 
@@ -42,9 +43,11 @@ def ingest_source(
     final_tags = [config.read_later_tag] + article.tags
     article.tags = final_tags
 
-    click.secho(f"Successfully extracted article: {article.title}", fg="green")
+    click.secho(
+        f"Successfully extracted article: {article.author_year_title}", fg="green"
+    )
 
-    formatted_title = format_title(article.title)
+    formatted_title = format_title(article.author_year_title)
     output_path = config.output_directory / f"{formatted_title}.md"
     if output_path.exists() and not overwrite_existing:
         click.secho(
@@ -66,11 +69,11 @@ def ingest_source(
 def get_extract_article_system_prompt() -> str:
     """Generate the unified system prompt for extracting metadata, summary, and tags."""
     schema = GeneratedArticleData.model_json_schema()
-    link_types = " | ".join([f"`{link_type}`" for link_type in LinkType])
+    link_types = " | ".join([f"'{link_type}'" for link_type in get_args(LinkType)])
 
     return f""""You are an expert academic research analyst tasked with processing and analyzing research papers to extract comprehensive metadata and generate structured summaries.
 
-Given a source URL\/identifier and the full content of an academic paper or blog post, you must:
+Given a source URL/identifier and the full content of an academic paper or blog post, you must:
 
 1. **Analyze the paper systematically**: Read through the entire content to understand the research domain, methodology, contributions, and significance.
 2. **Extract bibliographic metadata**: Identify and extract the paper's title, complete author list (comma-separated), and publication year from the content.
@@ -101,7 +104,7 @@ Requirements:
 1. Title: Use Camel case for the title, with capitals used for first letter of most words, except acronyms where full caps is used.
 2. Author: Comma-separated list of authors
 3. Year: Year of publication  
-4. Summary: Summarize the content at a kindergarten reading level
+4. Summary: Markdown formatted summary of the source content
 5. Tags: Select relevant tags from the provided list to categorize this content
 6. Links: List any additional relevant links in the paper, including code, website, model weights, blog, or paper. 
 
@@ -126,13 +129,13 @@ The links section is optional, and should only be used if there are links in the
 
 - Please select from the following list of link types: {link_types}
 - If there are no relevant links, please do not include the links section or return None or an empty list.
+- Examples of types of links include:
+    - link to repo with code for the paper: `{{"type": "code", "url": "https://github.com/owner/repo"}}`
+    - link to website associated with the paper: `{{"type": "website", "url": "https://www.website.com"}}`
+    - link to model weights: `{{"type": "model-weights", "url": "https://huggingface.co/model/weights"}}`
+    - link to blog post associated with the paper: `{{"type": "blog", "url": "https://www.blog.com/post"}}`
+    - link to paper associated with a blog or website: `{{"type": "paper", "url": "https://www.paper.com/paper"}}`
 - Remember that the links section is optional, and should only be used if there are links in the paper or source that contain additional information published by the authors.
-- Examples of relevant links include:
-    - link to repo with code for the paper: `{"type": "code", "url": "https://github.com/owner/repo"}`
-    - link to website associated with the paper: `{"type": "website", "url": "https://www.website.com"}`
-    - link to model weights: `{"type": "model-weights", "url": "https://huggingface.co/model/weights"}`
-    - link to blog post associated with the paper: `{"type": "blog", "url": "https://www.blog.com/post"}`
-    - link to paper associated with a blog or website: `{"type": "paper", "url": "https://www.paper.com/paper"}`
 
 
 ## Summary instructions:
@@ -223,13 +226,13 @@ Here is an example of the expected output format:
   "author": "First Author, Second Author",
   "year": "2024",
   "summary": "Markdown formatted summary of the document",
-  "tags": ["ai", "ai/company/google", "llm/post-training"]
+  "tags": ["ai", "ai/company/google", "llm/post-training"],
   "links": [
-    {"type": "code", "url": "https://github.com/owner/repo"},
-    {"type": "website", "url": "https://www.website.com"},
-    {"type": "model-weights", "url": "https://huggingface.co/model/weights"},
-    {"type": "blog", "url": "https://www.blog.com/post"},
-    {"type": "paper", "url": "https://www.paper.com/paper"}
+    {{"type": "code", "url": "https://github.com/owner/repo"}},
+    {{"type": "website", "url": "https://www.website.com"}},
+    {{"type": "model-weights", "url": "https://huggingface.co/model/weights"}},
+    {{"type": "blog", "url": "https://www.blog.com/post"}},
+    {{"type": "paper", "url": "https://www.paper.com/paper"}}
   ]
 }}
 ```
@@ -248,21 +251,25 @@ def process_content(source: str, source_content: ContentT) -> Article:
     Returns:
         Article object with all fields populated
     """
+    click.echo("Generating article information...")
+
+    click.echo("Generating system prompt...")
     system_prompt = get_extract_article_system_prompt()
+
+    click.echo("Getting completion from LLM...")
     completion = get_completion(
         source_content=source_content, system_prompt=system_prompt
     )
 
+    click.echo("Parsing completion with schema...")
     gen_article = parse_completion_with_schema(completion, GeneratedArticleData)
-
-    date_added = datetime.now().strftime("%Y-%m-%d")
 
     return Article(
         title=gen_article.title,
         author=gen_article.author,
         year=gen_article.year,
         paper_url=source,
-        date_added=date_added,
+        date_added=datetime.now().strftime("%Y-%m-%d"),
         summary=gen_article.summary,
         tags=gen_article.tags,
         links=gen_article.links,
