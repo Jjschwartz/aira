@@ -13,23 +13,22 @@ from aira.types import ContentT
 BaseModelT = Type[BaseModel]
 
 
-def get_completion(source_content: ContentT, prompt: str) -> str:
+def get_completion(source_content: ContentT, system_prompt: str) -> str:
     """Get completion from AI model.
 
     Args:
         source_content: Normalized content to process
-        prompt: Prompt template for the model
+        system_prompt: System prompt for the model
 
     Returns:
         Raw completion text from the model
     """
     client = anthropic.Anthropic()
-    # Construct the message content with source content and prompt
-    content = [source_content, {"type": "text", "text": prompt}]
 
     response = client.messages.create(
         max_tokens=config.max_tokens,
-        messages=[{"role": "user", "content": content}],
+        system={"type": "text", "text": system_prompt},
+        messages=[{"role": "user", "content": source_content}],
         model=config.model_name,
     )
     return response.content[0].text
@@ -74,6 +73,18 @@ def get_streaming_completion(
     for chunk in response:
         if chunk.type == "content_block_delta" and hasattr(chunk.delta, "text"):
             yield chunk.delta.text
+
+
+def parse_thinking_from_completion(completion: str) -> str | None:
+    """Extract thinking from the completion.
+
+    Args:
+        completion: Raw completion text from AI model
+    """
+    matches = re.findall(r"<thinking>(.*?)</thinking>", completion, re.DOTALL)
+    if not matches:
+        return None
+    return matches[0].strip()
 
 
 def parse_json_from_completion(completion: str) -> str:

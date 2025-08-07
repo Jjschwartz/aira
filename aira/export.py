@@ -7,11 +7,11 @@ paperAddedDate: {date_added}
 paperSkimmedDate: 
 paperReadDate: 
 paperReadMinutes:
----
-
-{links}
-
+paperSource: {source}
+tags: 
 {tags}
+---
+{links}
 
 ## High Level
 
@@ -74,16 +74,18 @@ def format_to_markdown(article: Article) -> str:
         article: Article object with all required fields
     """
     links = []
-    if article.paper_url:
-        links.append(f"[paper]({article.paper_url})")
+    if article.links:
+        for link in article.links:
+            links.append(f"[{link.type}]({link.url})")
     link_line = " ".join(links)
 
-    tag_line = " ".join([f"#{tag}" for tag in article.tags])
+    tags_list = "\n".join([f"  - {tag}" for tag in article.tags])
 
     return PAPER_SUMMARY_TEMPLATE.format(
         date_added=article.date_added,
+        source=article.paper_url,
         links=link_line,
-        tags=tag_line,
+        tags=tags_list,
         summary=article.summary,
     )
 
