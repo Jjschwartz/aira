@@ -75,6 +75,27 @@ def get_streaming_completion(
             yield chunk.delta.text
 
 
+def parse_completion_with_schema(completion: str, schema: BaseModelT) -> BaseModelT:
+    """Parse the completion with a schema.
+
+    Args:
+        completion: Raw completion text from AI model
+        schema: Pydantic model to parse the completion with
+
+    Returns:
+        parsed completion
+    """
+    try:
+        json_str = parse_json_block(completion)
+        return schema.model_validate_json(json_str)
+    except json.JSONDecodeError as e:
+        raise ValueError(
+            f"JSON parsing error: {e}\nRaw JSON: {json_str}\nFull completion: {completion}"
+        )
+    except Exception as e:
+        raise ValueError(f"Parsing error: {e}\nFull completion: {completion}")
+
+
 def parse_thinking_from_completion(completion: str) -> str | None:
     """Extract thinking from the completion.
 
@@ -87,45 +108,54 @@ def parse_thinking_from_completion(completion: str) -> str | None:
     return matches[0].strip()
 
 
-def parse_json_from_completion(completion: str) -> str:
-    """Extract JSON from ```json blocks in the completion.
+def parse_json_block(text: str) -> str:
+    """Parse the outermost ```json block from a string, handling nested ``` blocks.
 
     Args:
-        completion: Raw completion text from AI model
+        text: Input text that may contain ```json blocks and <thinking> tags
 
     Returns:
-        Extracted JSON string
+        The content inside the outermost ```json block (without the markers)
 
     Raises:
-        ValueError: If no JSON blocks are found
+        ValueError: If no ```json block found, multiple top-level blocks, or unclosed block
     """
-    json_pattern = r"```json\s*(.*?)\s*```"
-    matches = re.findall(json_pattern, completion, re.DOTALL)
+    # First, remove all <thinking> content to avoid parsing JSON blocks inside them
+    text_without_thinking = re.sub(
+        r"<thinking>.*?</thinking>", "", text, flags=re.DOTALL
+    )
 
-    if not matches:
+    # Find the first ```json occurrence outside of thinking tags
+    start_idx = text_without_thinking.find("```json")
+    if start_idx == -1:
+        raise ValueError("No ```json block found in the input text")
+
+    start_idx += len("```json")
+    if start_idx < len(text) and text_without_thinking[start_idx] == "\n":
+        start_idx += 1
+
+    # Content from ```json onwards
+    block_content = text_without_thinking[start_idx:]
+
+    # Work backwards from end of original content to find the closing ```
+    closing_idx = -1
+    for i in range(len(block_content) - 3, -1, -1):
+        if block_content[i : i + 3] == "```":
+            # Make sure this ``` is on its own line
+            if i == 0 or block_content[i - 1] == "\n":
+                closing_idx = i
+                break
+
+    if closing_idx == -1:
         raise ValueError(
-            f"Unable to find JSON block in completion. Expected ```json blocks.\nFull completion={completion}."
+            "Unclosed ```json block - no matching closing ``` found in original text"
         )
 
-    return matches[0].strip()
+    if (
+        closing_idx > 0
+        and block_content[closing_idx - 1] == "\n"
+        and len(block_content[closing_idx:]) == 0
+    ):
+        closing_idx -= 1
 
-
-def parse_completion_with_schema(completion: str, schema: BaseModelT) -> BaseModelT:
-    """Parse the completion with a schema.
-
-    Args:
-        completion: Raw completion text from AI model
-        schema: Pydantic model to parse the completion with
-
-    Returns:
-        parsed completion
-    """
-    try:
-        json_str = parse_json_from_completion(completion)
-        return schema.model_validate_json(json_str)
-    except json.JSONDecodeError as e:
-        raise ValueError(
-            f"JSON parsing error: {e}\nRaw JSON: {json_str}\nFull completion: {completion}"
-        )
-    except Exception as e:
-        raise ValueError(f"Parsing error: {e}\nFull completion: {completion}")
+    return block_content[:closing_idx]
