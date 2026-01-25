@@ -8,6 +8,7 @@ import click
 
 from aira.chat import chat_source
 from aira.ingest import ingest_source
+from aira.server.config import server_config
 
 
 @click.group()
@@ -131,6 +132,33 @@ def batch_ingest(sources_file: Path, overwrite: bool, max_workers: int):
                 click.echo(f"Source: {source}")
                 click.echo(f"Error:  {error}")
                 click.echo("-" * 40)
+
+
+@cli.command()
+@click.option("--host", default=None, help="Host to bind to")
+@click.option("--port", default=None, type=int, help="Port to bind to")
+@click.option("--reload", is_flag=True, help="Enable auto-reload for development")
+def server(host: str | None, port: int | None, reload: bool):
+    """Start the AIRA server.
+
+    This runs the FastAPI server for handling paper ingestion requests
+    from the browser extension and other clients.
+    """
+    import uvicorn
+
+    final_host = host or server_config.host
+    final_port = port or server_config.port
+
+    click.echo(f"Starting AIRA server on {final_host}:{final_port}")
+    click.echo(f"Vault path: {server_config.vault_path}")
+    click.echo(f"Database: {server_config.database_path}")
+
+    uvicorn.run(
+        "aira.server.app:app",
+        host=final_host,
+        port=final_port,
+        reload=reload,
+    )
 
 
 if __name__ == "__main__":
