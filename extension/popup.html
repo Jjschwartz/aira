@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AIRA</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>AIRA</h1>
+      <button id="settings-btn" class="icon-btn" title="Settings">⚙️</button>
+    </header>
+
+    <div id="config-warning" class="warning" style="display: none;">
+      <p>⚠️ Please configure the API URL and key in settings.</p>
+    </div>
+
+    <form id="ingest-form">
+      <div class="form-group">
+        <label for="url">URL</label>
+        <input type="url" id="url" name="url" placeholder="Paper URL" required>
+      </div>
+
+      <div class="form-group">
+        <label for="notes">Notes (optional)</label>
+        <textarea id="notes" name="notes" rows="3" placeholder="Initial notes about this paper..."></textarea>
+      </div>
+
+      <div class="form-group">
+        <label for="tags">Tags (optional)</label>
+        <input type="text" id="tags" name="tags" placeholder="Comma-separated tags">
+      </div>
+
+      <button type="submit" id="submit-btn" class="btn-primary">Add Paper</button>
+    </form>
+
+    <div id="status-message" class="status" style="display: none;"></div>
+
+    <hr>
+
+    <section id="queue-section">
+      <h2>Recent</h2>
+      <div id="queue-list" class="queue-list">
+        <p class="loading">Loading...</p>
+      </div>
+    </section>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
