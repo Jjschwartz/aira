@@ -30,7 +30,7 @@ import html2text
 import pdfplumber
 import requests
 import tiktoken
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, NavigableString, Tag
 from readability import Document
 
 
@@ -80,7 +80,7 @@ def _estimate_tokens(text: str, model_name: str | None) -> int:
     return rough_tokens
 
 
-def _extract_pdf_text(pdf_file: io.BufferedIOBase) -> str:
+def _extract_pdf_text(pdf_file: io.BytesIO | io.BufferedReader) -> str:
     """
     Extract text from a PDF; raise if it appears to be image‑only.
     """
@@ -129,8 +129,10 @@ def _extract_html_with_images(
     # 2️⃣   Inline or drop images
     soup = BeautifulSoup(article_html, "html.parser")
     for img in soup.find_all("img"):
+        if not isinstance(img, Tag):
+            continue
         src = img.get("src")
-        if not src:
+        if not isinstance(src, str):
             img.decompose()
             continue
 
@@ -153,7 +155,7 @@ def _extract_html_with_images(
                 or "image/*"
             )
             img_markdown = _embed_img_markdown(resp.content, mime)
-            img.replace_with(img_markdown)
+            img.replace_with(NavigableString(img_markdown))
         except Exception as exc:  # pylint: disable=broad-except
             logging.info("Failed to inline image %s: %s", img_url, exc)
             img.decompose()

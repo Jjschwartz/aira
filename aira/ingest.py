@@ -8,10 +8,11 @@ from typing import get_args
 import click
 
 from aira.config import config
+from aira.content.types import ParsedSource
 from aira.export import format_title, format_to_markdown
 from aira.llm import get_completion, parse_completion_with_schema
 from aira.source_handlers import parse_source
-from aira.types import Article, ContentT, GeneratedArticleData, LinkType
+from aira.types import Article, GeneratedArticleData, LinkType
 
 
 def ingest_source(
@@ -241,7 +242,7 @@ Here is an example of the expected output format:
 """
 
 
-def process_content(source: str, source_content: ContentT) -> Article:
+def process_content(source: str, source_content: ParsedSource) -> Article:
     """Process source.
 
     Args:

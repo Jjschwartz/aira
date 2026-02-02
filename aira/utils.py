@@ -60,7 +60,7 @@ def pdf_to_base64_pngs(
         # Render the page as a PNG image
         pix = page.get_pixmap(matrix=fitz.Matrix(300 / 72, 300 / 72))
 
-        image = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+        image = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
         if image.size[0] > max_size[0] or image.size[1] > max_size[1]:
             image.thumbnail(max_size, Image.Resampling.LANCZOS)
 

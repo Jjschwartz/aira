@@ -7,6 +7,7 @@ from typing import List, Tuple
 import click
 
 from aira.chat import chat_source
+from aira.config import config
 from aira.ingest import ingest_source
 from aira.server.config import server_config
 
@@ -23,12 +24,27 @@ def cli():
 @cli.command()
 @click.argument("source")
 @click.option("--overwrite", is_flag=True, help="Overwrite existing file")
-def ingest(source: str, overwrite: bool):
+@click.option("--model", "-m", default=None, help="Model name to use (e.g., claude-opus-4-5-20251101, gpt-5.2-2025-12-11)")
+@click.option("--output-dir", "-o", type=click.Path(path_type=Path), default=None, help="Output directory for generated files")
+def ingest(source: str, overwrite: bool, model: str | None, output_dir: Path | None):
     """Ingest and parse content from URL or local file path.
 
     This command extracts metadata, generates a summary, and tags the content
     in a single operation for efficient processing.
     """
+    # Override config if options provided
+    if model:
+        # Clear the cached provider property if model changes
+        if "provider" in config.__dict__:
+            del config.__dict__["provider"]
+        config.model_name = model
+        click.echo(f"Using model: {model}")
+
+    if output_dir:
+        output_dir.mkdir(parents=True, exist_ok=True)
+        config.output_directory = output_dir
+        click.echo(f"Output directory: {output_dir}")
+
     try:
         ingest_source(source, overwrite_existing=overwrite)
     except (ValueError, RuntimeError) as e:

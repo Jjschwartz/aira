@@ -18,6 +18,7 @@ The project uses:
 - **uv** for package management and dependency management
 - **pytest** for testing
 - **ruff** for linting and formatting
+- **ty** for type checking
 - **hatch** for building the package
 
 ## Commands
@@ -28,6 +29,7 @@ Commands for development:
 
 - **Run tests**: `uv run pytest`
 - **Run linter**: `uv run ruff check` (configured in pyproject.toml)
+- **Run type checker**: `uv run ty check`
 - **Format code**: `uv run ruff format` (configured in pyproject.toml)
 - **Install dependencies**: `uv sync`
 - **Install dev dependencies**: `uv sync --dev`

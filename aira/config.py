@@ -1,13 +1,34 @@
+from functools import cached_property
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
+
+# Model name patterns for auto-detection
+MODEL_PATTERNS: dict[str, list[str]] = {
+    "claude": ["claude-"],
+    "openai": ["gpt-", "o1-", "o3-"],
+    "gemini": ["gemini-"],
+}
 
 
 class Config(BaseModel):
     # Model settings
     model_name: str = "claude-opus-4-5-20251101"
     max_tokens: int = 8000
+
+    @computed_field
+    @cached_property
+    def provider(self) -> str:
+        """Auto-detect the provider from the model name."""
+        model_lower = self.model_name.lower()
+        for provider_name, patterns in MODEL_PATTERNS.items():
+            if any(pattern in model_lower for pattern in patterns):
+                return provider_name
+        raise ValueError(
+            f"Unknown provider for model: {self.model_name}. "
+            f"Supported patterns: {MODEL_PATTERNS}"
+        )
 
     # Output settings
     output_format: Literal["obsidian", "markdown"] = "obsidian"

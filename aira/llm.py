@@ -1,41 +1,43 @@
+"""LLM interface module for AIRA.
+
+This module provides functions for interacting with LLM providers
+through the provider registry.
+"""
+
 import json
 import re
-from typing import Iterator, Type
+from typing import Iterator, TypeVar
 
-import anthropic
 from pydantic import BaseModel
 
 from aira.config import config
-from aira.types import ContentT
+from aira.content.types import ParsedSource
+from aira.providers import get_provider
 
-# TODO: handle transient anthropic API errors
-
-BaseModelT = Type[BaseModel]
+T = TypeVar("T", bound=BaseModel)
 
 
-def get_completion(source_content: ContentT, system_prompt: str) -> str:
+def get_completion(source_content: ParsedSource, system_prompt: str) -> str:
     """Get completion from AI model.
 
     Args:
-        source_content: Normalized content to process
+        source_content: Parsed source content to process
         system_prompt: System prompt for the model
 
     Returns:
         Raw completion text from the model
     """
-    client = anthropic.Anthropic()
-
-    response = client.messages.create(
+    provider = get_provider(model_name=config.model_name)
+    return provider.get_completion(
+        source=source_content,
+        system_prompt=system_prompt,
         max_tokens=config.max_tokens,
-        system=[{"type": "text", "text": system_prompt}],
-        messages=[{"role": "user", "content": [source_content]}],
         model=config.model_name,
     )
-    return response.content[0].text
 
 
 def get_streaming_completion(
-    source_content: ContentT,
+    source_content: ParsedSource,
     prompt: str,
     system_prompt: str | None = None,
     conversation_history: list[dict] | None = None,
@@ -43,7 +45,7 @@ def get_streaming_completion(
     """Get streaming completion from AI model for chat functionality.
 
     Args:
-        source_content: Normalized content to process
+        source_content: Parsed source content to process
         prompt: Current user message
         system_prompt: System prompt to use for the model
         conversation_history: List of previous messages in conversation
@@ -51,31 +53,18 @@ def get_streaming_completion(
     Yields:
         Text chunks from the streaming response
     """
-    client = anthropic.Anthropic()
-
-    # Build messages from conversation history
-    messages = []
-    if conversation_history:
-        messages.extend(conversation_history)
-
-    # Add current message with source content and user prompt
-    content = [source_content, {"type": "text", "text": prompt}]
-    messages.append({"role": "user", "content": content})
-
-    response = client.messages.create(
+    provider = get_provider(model_name=config.model_name)
+    yield from provider.get_streaming_completion(
+        source=source_content,
+        prompt=prompt,
+        system_prompt=system_prompt,
+        conversation_history=conversation_history,
         max_tokens=config.max_tokens,
-        messages=messages,
         model=config.model_name,
-        system=system_prompt,
-        stream=True,
     )
 
-    for chunk in response:
-        if chunk.type == "content_block_delta" and hasattr(chunk.delta, "text"):
-            yield chunk.delta.text
 
-
-def parse_completion_with_schema(completion: str, schema: BaseModelT) -> BaseModelT:
+def parse_completion_with_schema(completion: str, schema: type[T]) -> T:
     """Parse the completion with a schema.
 
     Args:

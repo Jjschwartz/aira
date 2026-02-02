@@ -169,4 +169,5 @@ cython_debug/
 
 random_scripts/
 results/
+test_data/
 data/

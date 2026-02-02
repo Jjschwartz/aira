@@ -96,9 +96,7 @@ def _row_to_queue_item(row: sqlite3.Row) -> QueueItem:
         vault_path=row["vault_path"],
         created_at=datetime.fromisoformat(row["created_at"]),
         processed_at=(
-            datetime.fromisoformat(row["processed_at"])
-            if row["processed_at"]
-            else None
+            datetime.fromisoformat(row["processed_at"]) if row["processed_at"] else None
         ),
     )
 
@@ -161,9 +159,7 @@ def add_to_queue(
 def get_queue_item(item_id: str) -> QueueItem | None:
     """Get a queue item by ID."""
     with get_db_connection() as conn:
-        row = conn.execute(
-            "SELECT * FROM queue WHERE id = ?", (item_id,)
-        ).fetchone()
+        row = conn.execute("SELECT * FROM queue WHERE id = ?", (item_id,)).fetchone()
         if row:
             return _row_to_queue_item(row)
     return None
@@ -172,9 +168,7 @@ def get_queue_item(item_id: str) -> QueueItem | None:
 def get_queue_item_by_url(url: str) -> QueueItem | None:
     """Get a queue item by URL."""
     with get_db_connection() as conn:
-        row = conn.execute(
-            "SELECT * FROM queue WHERE url = ?", (url,)
-        ).fetchone()
+        row = conn.execute("SELECT * FROM queue WHERE url = ?", (url,)).fetchone()
         if row:
             return _row_to_queue_item(row)
     return None
