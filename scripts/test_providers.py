@@ -340,10 +340,10 @@ def main():
 
     if args.source_type == "all":
         for source_type, info in TEST_SOURCES.items():
-            sources_to_test.append((info["source"], source_type))
+            sources_to_test.append((str(info["source"]), source_type))
     elif args.source_type:
         info = TEST_SOURCES[args.source_type]
-        sources_to_test.append((info["source"], args.source_type))
+        sources_to_test.append((str(info["source"]), args.source_type))
     else:
         sources_to_test.append((args.source, None))
 
