@@ -140,73 +140,45 @@ The links section is optional, and should only be used if there are links in the
 
 
 ## Summary instructions:
-The summary should be markdown formatted and have the following structure:
+The summary should be a concise "quick take" that captures the essential information. Be direct and opinionated.
+
+The summary should be markdown formatted with the following structure:
 
 ```markdown
-## High Level
+## AI Quick Take
 
----
-### What problem is being solved?
+### What is this paper about?
+[1-2 sentences describing the core problem or proposal. Include citations to relevant sections/figures, e.g. (S2.1, Fig 1)]
 
-<The problem context.>
+### Why does it matter?
+[1-2 sentences on why this is interesting, significant, or nontrivial]
 
----
-### Why is it interesting and nontrivial?
+### Key findings
+- [Finding 1 - 1-2 sentences with citation] (S4.1, Table 2)
+- [Finding 2 - 1-2 sentences with citation]
+- ...
 
-<Be critical about assumptions, but not too much.>
-
----
-### What they did?
-
-<What they did?>
-
----
-### What they found?
-
-<What they found?>
-
----
-### Paper Assumptions
-
-<Paper assumptions as a list of bullet points>
-
----
-### Broader Connections with Other Work and Thoughts
-
-<Broader connections with other work and thoughts as a list of bullet points>
-
----
----
-
-## Low Level
-
-<
-Add any notes about deeper level details, ideas, concepts, etc in the paper here. This is really only needed for papers I spend a long time working on. 
-
-Some questions to think about.
-
-For theoretical papers:
-
-1.  **How did they prove their lemmas, propositions, theorems?**
-2.  **Can I reprove (in spirit) their result from scratch?**
-3.  **If I cannot, what piece of intuition am I missing? Does an additional assumptio make it easier?**
-4.  **Can I simplify their proof using the tools I know, or prove their main result in a very different way, once I get their intuition?**
-
-For experimental papers:
-
-1.  **How did they implement their algorithm?**
-2.  **Can I reimplement their algorithm from scratch?**
-3.  **If not, why not, what information/understanding am I missing?**
-4.  **Can I simplify their algorithm using tools I know and still reproduce their results?**
->
+### Broader context
+[1-2 sentences on how this fits into the broader research area. Be opinionated: Is this an incremental improvement? A significant advance? A novel direction? Does it build on or challenge existing work?]
 ```
 
-Notes on the markdown summary formatting:
-- All the section headers (lines starting with `##` or `###`) should be the same as the ones in the template.
-- Each section should be separated by a line break `---`
-- The text within each section above (i.e. between the `< >` tags)should be replaced with your summary text, it is just there to say what should be in each section.
-- You may use latex for equations with `$` and `$$` blocks, 
-- Avoid using markdown code blocks ```<language> ``` in your summary as this will impact the response parsing.
+Guidelines:
+- Keep each section to the sentence limits specified above
+- Include citations to paper sections, figures, and tables using format: (S2.1, Fig 3, Table 1)
+- Only include direct quotes if they are genuinely notable or memorable
+- Be direct about the paper's contribution level - don't oversell incremental work
+- Focus on what would help someone quickly decide if they should read the paper
+- You may use latex for equations with `$` and `$$` blocks
+- Avoid using markdown code blocks in your summary as this will impact response parsing
+
+Key findings guidelines:
+- Include 2-5 findings depending on the paper (fewer is better if the paper has a narrow focus)
+- Each finding should be 1-2 sentences with a citation to the relevant section/figure/table
+- Focus on concrete results: quantitative improvements, novel capabilities, or surprising observations
+- Prioritize findings that would influence whether someone should read the paper
+- For empirical papers: key metrics, comparisons to baselines, ablation insights
+- For theoretical papers: main theorems, key lemmas, or proof techniques
+- For position/survey papers: main arguments, taxonomy, or recommendations
 
 
 ## Output format:

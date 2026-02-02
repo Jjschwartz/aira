@@ -4,65 +4,60 @@ from aira.types import Article
 # string formatting to insert the metadata and summary
 PAPER_SUMMARY_TEMPLATE = """---
 paperAddedDate: {date_added}
-paperSkimmedDate: 
-paperReadDate: 
+paperSkimmedDate:
+paperReadDate:
 paperReadMinutes:
 paperSource: {source}
-tags: 
+tags:
 {tags}
 ---
 {links}
 
-## High Level
+{summary}
 
 ---
-### What problem is being solved?
+---
 
-The problem context.
-..
+## My Notes
+
+### High Level
 
 ---
-### Why is it interesting and nontrivial?
-
-Be critical about assumptions, but not too much.
-
-..
-
----
-### What they did?
+#### What problem is being solved?
 
 ..
 
 ---
-### What they found?
-
-...
-
----
-### Paper Assumptions
-
-..
-
-
----
-### Broader Connections with Other Work and Thoughts
+#### Why is it interesting and nontrivial?
 
 ..
 
 ---
+#### What they did?
+
+..
+
+---
+#### What they found?
+
+..
+
+---
+#### Paper Assumptions
+
+..
+
+---
+#### Broader Connections with Other Work and Thoughts
+
+..
+
+---
 ---
 
-## Low Level
+### Low Level
 
 Add any notes about deeper level details, ideas, concepts, etc in the paper here. This is really only needed for papers I spend a long time working on. See [[reading_papers]] for some questions to think about.
-
-
----
----
-
-## AI Summary
-
-{summary}
 
 """
 
