@@ -1,6 +1,8 @@
 """FastAPI application for AIRA server."""
 
+import base64
 import logging
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -9,6 +11,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from aira.server.auth import verify_api_key
+from aira.server.config import server_config
 from aira.server.database import (
     QueueStatus,
     add_to_queue,
@@ -19,6 +22,7 @@ from aira.server.database import (
 )
 from aira.server.models import (
     HealthResponse,
+    IngestFileRequest,
     IngestRequest,
     IngestResponse,
     QueueItemResponse,
@@ -125,6 +129,102 @@ async def ingest_paper(
         id=item.id,
         status=item.status,
         message="Paper queued for processing",
+    )
+
+
+@app.post("/ingest/file", response_model=IngestResponse)
+async def ingest_file(
+    request: IngestFileRequest,
+    _: str = Depends(verify_api_key),
+) -> IngestResponse:
+    """Queue an uploaded file for ingestion.
+
+    This endpoint accepts base64-encoded file content, saves it to the uploads
+    directory, and queues it for processing. Used by the browser extension for
+    local file:// URLs.
+
+    Args:
+        request: The file ingestion request containing filename, content, and metadata
+
+    Returns:
+        Response with the queue item ID and status
+    """
+    # Validate filename
+    if not request.filename.lower().endswith(".pdf"):
+        raise HTTPException(
+            status_code=400,
+            detail="Only PDF files are supported for file uploads",
+        )
+
+    # Decode base64 content
+    try:
+        file_content = base64.b64decode(request.content)
+    except Exception as e:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid base64 content: {e}",
+        )
+
+    # Create uploads directory if it doesn't exist
+    server_config.uploads_path.mkdir(parents=True, exist_ok=True)
+
+    # Generate unique filename: {uuid}_{original_filename}
+    unique_id = str(uuid.uuid4())[:8]
+    safe_filename = Path(request.filename).name  # Strip any path components
+    upload_filename = f"{unique_id}_{safe_filename}"
+    upload_path = server_config.uploads_path / upload_filename
+
+    # Save file
+    try:
+        upload_path.write_bytes(file_content)
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to save uploaded file: {e}",
+        )
+
+    # Use the local file path as the "url" for the queue
+    file_path_str = str(upload_path)
+
+    # Check if this file path already exists in queue
+    existing = get_queue_item_by_url(file_path_str)
+    if existing:
+        # Clean up the uploaded file since we won't use it
+        upload_path.unlink(missing_ok=True)
+
+        if existing.status == QueueStatus.FAILED:
+            from aira.server.database import update_queue_item
+
+            update_queue_item(existing.id, status=QueueStatus.QUEUED, error=None)
+            return IngestResponse(
+                id=existing.id,
+                status=QueueStatus.QUEUED,
+                message="Paper re-queued for processing (previous attempt failed)",
+            )
+        else:
+            raise HTTPException(
+                status_code=409,
+                detail=f"File already exists in queue with status: {existing.status.value}",
+            )
+
+    try:
+        item = add_to_queue(
+            url=file_path_str,
+            initial_notes=request.notes,
+            initial_tags=request.tags,
+            source=request.source,
+        )
+    except ValueError as e:
+        # Clean up uploaded file on error
+        upload_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=409, detail=str(e))
+
+    logger.info(f"Uploaded file saved to {upload_path}, queued as {item.id}")
+
+    return IngestResponse(
+        id=item.id,
+        status=item.status,
+        message="File uploaded and queued for processing",
     )
 
 

@@ -18,6 +18,18 @@ class IngestRequest(BaseModel):
     )
 
 
+class IngestFileRequest(BaseModel):
+    """Request to ingest a paper from uploaded file content."""
+
+    filename: str = Field(..., description="Original filename of the uploaded file")
+    content: str = Field(..., description="Base64-encoded file content")
+    notes: str | None = Field(None, description="Optional notes about the paper")
+    tags: list[str] | None = Field(None, description="Optional tags for the paper")
+    source: str | None = Field(
+        None, description="Source of the request (extension, shortcut, web, cli)"
+    )
+
+
 class IngestResponse(BaseModel):
     """Response after queuing a paper for ingestion."""
 

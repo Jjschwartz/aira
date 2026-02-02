@@ -89,6 +89,9 @@ class PaperProcessor:
             )
             logger.info(f"Completed processing {item.id}: {article.author_year_title}")
 
+            # Clean up uploaded file if this was a file upload
+            self._cleanup_uploaded_file(item.url)
+
         except Exception as e:
             logger.exception(f"Failed to process {item.id}: {e}")
             update_queue_item(
@@ -143,6 +146,32 @@ class PaperProcessor:
         vault_path.write_text(md_output)
 
         return article, vault_path
+
+    def _cleanup_uploaded_file(self, url: str) -> None:
+        """Clean up an uploaded file after successful processing.
+
+        Only deletes files that are in the uploads directory (i.e., files
+        uploaded via the /ingest/file endpoint).
+
+        Args:
+            url: The URL/path of the processed item
+        """
+        file_path = Path(url)
+        uploads_dir = server_config.uploads_path
+
+        # Only delete if file is in the uploads directory
+        try:
+            if file_path.exists() and uploads_dir.exists():
+                # Check if file is within uploads directory
+                file_path.resolve().relative_to(uploads_dir.resolve())
+                file_path.unlink()
+                logger.info(f"Cleaned up uploaded file: {file_path}")
+        except ValueError:
+            # File is not in uploads directory, don't delete
+            pass
+        except Exception as e:
+            # Log but don't fail if cleanup fails
+            logger.warning(f"Failed to clean up uploaded file {url}: {e}")
 
 
 # Global processor instance

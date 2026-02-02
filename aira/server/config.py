@@ -19,6 +19,9 @@ class ServerConfig(BaseSettings):
     # Database settings
     database_path: Path = Path.home() / ".aira" / "aira.db"
 
+    # Upload settings
+    uploads_path: Path = Path.home() / ".aira" / "uploads"
+
     # LLM settings (inherited from main config, can override)
     model_name: str = "claude-opus-4-5-20251101"
     max_tokens: int = 8000

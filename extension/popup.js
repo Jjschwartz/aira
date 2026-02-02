@@ -53,8 +53,73 @@ function hideStatus() {
   status.style.display = 'none';
 }
 
-// Submit paper for ingestion
-async function submitPaper(url, notes, tags) {
+// Check if URL is a local file URL
+function isLocalFileUrl(url) {
+  return url.startsWith('file://');
+}
+
+// Get filename from file:// URL
+function getFilenameFromFileUrl(url) {
+  try {
+    // Remove file:// prefix and decode
+    const path = decodeURIComponent(url.replace('file://', ''));
+    // Get just the filename
+    return path.split('/').pop() || 'document.pdf';
+  } catch {
+    return 'document.pdf';
+  }
+}
+
+// Convert ArrayBuffer to base64
+function arrayBufferToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  for (let i = 0; i < bytes.byteLength; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+// Submit a local file for ingestion
+async function submitLocalFile(url, notes, tags) {
+  const settings = await getSettings();
+
+  // Fetch the local file content
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error('Failed to read local file. Make sure "Allow access to file URLs" is enabled in extension settings.');
+  }
+
+  const arrayBuffer = await response.arrayBuffer();
+  const base64Content = arrayBufferToBase64(arrayBuffer);
+  const filename = getFilenameFromFileUrl(url);
+
+  // Send to /ingest/file endpoint
+  const apiResponse = await fetch(`${settings.apiUrl}/ingest/file`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-API-Key': settings.apiKey,
+    },
+    body: JSON.stringify({
+      filename: filename,
+      content: base64Content,
+      notes: notes || null,
+      tags: tags.length > 0 ? tags : null,
+      source: 'extension',
+    }),
+  });
+
+  if (!apiResponse.ok) {
+    const error = await apiResponse.json();
+    throw new Error(error.detail || 'Failed to upload file');
+  }
+
+  return apiResponse.json();
+}
+
+// Submit paper for ingestion (URL-based)
+async function submitPaperUrl(url, notes, tags) {
   const settings = await getSettings();
 
   const response = await fetch(`${settings.apiUrl}/ingest`, {
@@ -77,6 +142,15 @@ async function submitPaper(url, notes, tags) {
   }
 
   return response.json();
+}
+
+// Submit paper for ingestion (handles both URLs and local files)
+async function submitPaper(url, notes, tags) {
+  if (isLocalFileUrl(url)) {
+    return submitLocalFile(url, notes, tags);
+  } else {
+    return submitPaperUrl(url, notes, tags);
+  }
 }
 
 // Load queue items
@@ -177,7 +251,13 @@ async function init() {
 
     const submitBtn = document.getElementById('submit-btn');
     submitBtn.disabled = true;
-    submitBtn.textContent = 'Adding...';
+
+    // Show appropriate loading text based on URL type
+    if (isLocalFileUrl(url)) {
+      submitBtn.textContent = 'Uploading...';
+    } else {
+      submitBtn.textContent = 'Adding...';
+    }
     hideStatus();
 
     try {
