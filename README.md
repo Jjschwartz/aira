@@ -55,9 +55,57 @@ Start interactive chat mode, think claude code but for papers and documents.
 aira chat https://arxiv.org/abs/2106.05904
 ```
 
+## Server
+
+The AIRA server provides a REST API for paper ingestion, used by the Chrome extension and other clients.
+
+### Running the Server
+
+```bash
+uv run aira server
+```
+
+Or for development with auto-reload:
+
+```bash
+uv run aira server --reload
+```
+
+The server runs on `http://localhost:8000` by default.
+
+### Configuration
+
+The server can be configured via environment variables or a `.env` file:
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `API_KEY` | API key for authentication | `dev-api-key` |
+| `HOST` | Server host | `0.0.0.0` |
+| `PORT` | Server port | `8000` |
+| `VAULT_PATH` | Directory for processed papers | `~/Documents/main/papers/toread` |
+| `DATABASE_PATH` | SQLite database location | `~/.aira/aira.db` |
+| `MODEL_NAME` | LLM model to use | `claude-opus-4-5-20251101` |
+
+Example `.env` file:
+
+```bash
+API_KEY=your-secure-api-key
+VAULT_PATH=/path/to/your/vault/papers
+```
+
+### API Endpoints
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/health` | GET | Health check (no auth) |
+| `/ingest` | POST | Queue a paper URL for processing |
+| `/ingest/file` | POST | Upload and queue a local file |
+| `/queue` | GET | List queue items |
+| `/queue/{id}` | GET | Get specific queue item |
+
 ## Chrome Extension
 
-The AIRA Chrome extension allows you to save papers directly from your browser.
+The AIRA Chrome extension allows you to save papers directly from your browser. Requires the server to be running.
 
 ### Installation
 
