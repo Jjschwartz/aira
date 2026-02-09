@@ -14,8 +14,8 @@ MODEL_PATTERNS: dict[str, list[str]] = {
 
 class Config(BaseModel):
     # Model settings
-    model_name: str = "claude-opus-4-5-20251101"
-    max_tokens: int = 8000
+    model_name: str = "claude-opus-4-6"
+    max_tokens: int = 16000
 
     @computed_field
     @cached_property
@@ -32,7 +32,7 @@ class Config(BaseModel):
 
     # Output settings
     output_format: Literal["obsidian", "markdown"] = "obsidian"
-    output_directory: Path = Path.home() / "Documents" / "main" / "papers" / "toread"
+    output_directory: Path = Path.home() / "Documents" / "main" / "papers" / "summary"
 
     # Template settings
     template_file: Path = (
